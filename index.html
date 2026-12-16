@@ -755,12 +755,28 @@
                     </div>
                   </div>
 
+                  <audio id="oncam-remote-audio" autoplay playsinline class="hidden"></audio>
+                  <button id="oncam-audio-unlock" type="button" class="mt-2 hidden w-full items-center justify-center gap-2 rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100">
+                    <i data-lucide="volume-2" class="h-3.5 w-3.5"></i>
+                    Klik untuk Aktifkan Suara VC
+                  </button>
                   <div class="mt-2.5 flex items-center justify-center gap-2">
                     <button id="oncam-start-btn" type="button" class="rounded-full bg-gradient-to-r from-sky-400 to-sky-500 px-3.5 py-2 text-[11px] font-semibold text-white shadow-md shadow-sky-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50">Mulai VC</button>
-                    <button id="oncam-mic-btn" type="button" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Mikrofon" disabled>
-                      <i data-lucide="mic" id="oncam-mic-on" class="h-4 w-4"></i>
-                      <i data-lucide="mic-off" id="oncam-mic-off" class="hidden h-4 w-4"></i>
-                    </button>
+                    <div class="relative flex items-center">
+                      <button id="oncam-mic-btn" type="button" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Mikrofon" disabled>
+                        <i data-lucide="mic" id="oncam-mic-on" class="h-4 w-4"></i>
+                        <i data-lucide="mic-off" id="oncam-mic-off" class="hidden h-4 w-4"></i>
+                      </button>
+                      <button id="oncam-mic-device-btn" type="button" class="ml-0.5 flex h-6 w-5 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Pilih mikrofon" title="Pilih mikrofon" disabled>
+                        <i data-lucide="chevron-up" class="h-3.5 w-3.5"></i>
+                      </button>
+                      <div id="oncam-mic-device-menu" class="absolute bottom-full left-1/2 z-20 mb-2 hidden w-64 -translate-x-1/2 rounded-xl border border-slate-200/80 bg-white p-2 shadow-lg">
+                        <p class="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Pilih Mikrofon</p>
+                        <select id="oncam-mic-select" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-slate-700 outline-none focus:border-sky-400">
+                          <option value="">Mikrofon default</option>
+                        </select>
+                      </div>
+                    </div>
                     <button id="oncam-cam-btn" type="button" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Kamera" disabled>
                       <i data-lucide="video" id="oncam-cam-on" class="h-4 w-4"></i>
                       <i data-lucide="video-off" id="oncam-cam-off" class="hidden h-4 w-4"></i>

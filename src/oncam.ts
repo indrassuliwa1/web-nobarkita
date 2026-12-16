@@ -32,14 +32,18 @@ export interface OncamHandlers {
   onError?: (message: string) => void;
   onLocalStream?: (stream: MediaStream) => void;
   onRemoteStream?: (stream: MediaStream) => void;
+  onRemoteAudioTrack?: (track: MediaStreamTrack, stream: MediaStream) => void;
+  onAudioPlaybackBlocked?: () => void;
 }
 
 export interface OncamSession {
   start: () => Promise<void>;
   toggleMic: () => boolean;
   toggleCamera: () => boolean;
+  replaceMic: (deviceId: string) => Promise<string | null>;
   hangup: () => Promise<void>;
   isActive: () => boolean;
+  isMicEnabled: () => boolean;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -166,8 +170,21 @@ export function createOncamSession(
         if (!exists) remoteStream.addTrack(event.track);
       }
 
+      const track = event.track;
+      console.log('[VC Audio] ontrack', {
+        kind: track.kind,
+        id: track.id,
+        enabled: track.enabled,
+        muted: track.muted,
+        readyState: track.readyState,
+        fromStreamId: inbound?.id ?? remoteStream?.id ?? null,
+      });
+
       if (remoteStream) {
         handlers.onRemoteStream?.(remoteStream);
+        if (track.kind === 'audio') {
+          handlers.onRemoteAudioTrack?.(track, remoteStream);
+        }
       }
     };
 
@@ -403,6 +420,13 @@ export function createOncamSession(
 
     try {
       localStream = await navigator.mediaDevices.getUserMedia(getOncamConstraints());
+      const audioTrack = localStream.getAudioTracks()[0] ?? null;
+      console.log('[VC Audio] local mic acquired', {
+        label: audioTrack?.label ?? '(none)',
+        enabled: audioTrack?.enabled ?? null,
+        readyState: audioTrack?.readyState ?? null,
+        settings: audioTrack?.getSettings?.() ?? null,
+      });
     } catch (error) {
       started = false;
       setStatus('failed');
@@ -419,7 +443,7 @@ export function createOncamSession(
     subscribeSignaling();
 
     try {
-      await setOncamParticipant(roomId, { userId, name, joinedAt: Date.now() });
+      await setOncamParticipant(roomId, { userId, name, joinedAt: Date.now(), micMuted: !micEnabled });
     } catch (error) {
       console.error('[Oncam] Gagal mendaftarkan peserta:', error);
     }
@@ -438,6 +462,12 @@ export function createOncamSession(
     for (const track of localStream?.getAudioTracks() ?? []) {
       track.enabled = micEnabled;
     }
+    const activeTrack = localStream?.getAudioTracks()[0] ?? null;
+    console.log('[VC Audio] toggleMic', {
+      micEnabled,
+      trackLabel: activeTrack?.label ?? '(none)',
+      trackEnabled: activeTrack?.enabled ?? null,
+    });
     return micEnabled;
   }
 
@@ -447,6 +477,57 @@ export function createOncamSession(
       track.enabled = cameraEnabled;
     }
     return cameraEnabled;
+  }
+
+  async function replaceMic(deviceId: string): Promise<string | null> {
+    if (!navigator.mediaDevices?.getUserMedia) return null;
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: { exact: deviceId },
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      });
+      const newTrack = newStream.getAudioTracks()[0];
+      if (!newTrack) return null;
+
+      newTrack.enabled = micEnabled;
+
+      const oldTrack = localStream?.getAudioTracks()[0] ?? null;
+      if (peer) {
+        for (const sender of peer.getSenders()) {
+          if (sender.track?.kind === 'audio') {
+            await sender.replaceTrack(newTrack);
+          }
+        }
+      }
+
+      if (localStream) {
+        if (oldTrack) {
+          localStream.removeTrack(oldTrack);
+          try { oldTrack.stop(); } catch { /* ignore */ }
+        }
+        localStream.addTrack(newTrack);
+      } else {
+        localStream = newStream;
+      }
+
+      console.log('[VC Audio] replaceMic', {
+        deviceId,
+        label: newTrack.label,
+        enabled: newTrack.enabled,
+      });
+
+      handlers.onLocalStream?.(localStream);
+      return newTrack.label || null;
+    } catch (error) {
+      console.error('[VC Audio] replaceMic gagal:', error);
+      handlers.onError?.('Gagal mengganti mikrofon. Coba pilih perangkat lain.');
+      return null;
+    }
   }
 
   async function hangup(): Promise<void> {
@@ -478,7 +559,9 @@ export function createOncamSession(
     start,
     toggleMic,
     toggleCamera,
+    replaceMic,
     hangup,
     isActive: () => started && !destroyed,
+    isMicEnabled: () => micEnabled,
   };
 }

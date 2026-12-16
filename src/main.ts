@@ -61,6 +61,7 @@ import {
   removeEffect,
   roomExists,
   sendMessage,
+  setOncamParticipant,
   subscribeEffects,
   subscribeMessages,
   subscribePresence,
@@ -223,8 +224,13 @@ const oncamChevronDown = getElement<HTMLElement>('oncam-chevron-down');
 const oncamChevronUp = getElement<HTMLElement>('oncam-chevron-up');
 const oncamLocalVideo = getElement<HTMLVideoElement>('oncam-local');
 const oncamRemoteVideo = getElement<HTMLVideoElement>('oncam-remote');
+const oncamRemoteAudio = getElement<HTMLAudioElement>('oncam-remote-audio');
+const oncamAudioUnlock = getElement<HTMLButtonElement>('oncam-audio-unlock');
 const oncamStartBtn = getElement<HTMLButtonElement>('oncam-start-btn');
 const oncamMicBtn = getElement<HTMLButtonElement>('oncam-mic-btn');
+const oncamMicDeviceBtn = getElement<HTMLButtonElement>('oncam-mic-device-btn');
+const oncamMicDeviceMenu = getElement<HTMLElement>('oncam-mic-device-menu');
+const oncamMicSelect = getElement<HTMLSelectElement>('oncam-mic-select');
 const oncamCamBtn = getElement<HTMLButtonElement>('oncam-cam-btn');
 const oncamHangupBtn = getElement<HTMLButtonElement>('oncam-hangup-btn');
 
@@ -1026,8 +1032,10 @@ function setOncamStatus(status: OncamStatus, detail?: string): void {
   const active = status !== 'idle' && status !== 'failed';
   oncamStartBtn.disabled = active;
   oncamMicBtn.disabled = !active;
+  oncamMicDeviceBtn.disabled = !active;
   oncamCamBtn.disabled = !active;
   oncamHangupBtn.disabled = !active;
+  if (!active) oncamMicDeviceMenu.classList.add('hidden');
 }
 
 let micMeterContext: AudioContext | null = null;
@@ -1114,10 +1122,30 @@ function attachOncamStream(video: HTMLVideoElement, stream: MediaStream, muted: 
   };
 }
 
+function showOncamAudioUnlock(show: boolean): void {
+  oncamAudioUnlock.classList.toggle('hidden', !show);
+  oncamAudioUnlock.classList.toggle('flex', show);
+}
+
+async function playRemoteOncamAudio(): Promise<void> {
+  oncamRemoteAudio.muted = false;
+  oncamRemoteAudio.volume = 1;
+  try {
+    await oncamRemoteAudio.play();
+    showOncamAudioUnlock(false);
+    console.log('[VC Audio] remote audio playing');
+  } catch (error) {
+    console.warn('[VC Audio] remote audio play blocked:', error);
+    showOncamAudioUnlock(true);
+  }
+}
+
 function resetOncamUi(): void {
   stopMicMeter();
   oncamLocalVideo.srcObject = null;
   oncamRemoteVideo.srcObject = null;
+  oncamRemoteAudio.srcObject = null;
+  showOncamAudioUnlock(false);
   // Query saat pakai: createIcons mengganti <i> dengan <svg>, jadi ref lama bisa usang.
   document.getElementById('oncam-mic-on')?.classList.remove('hidden');
   document.getElementById('oncam-mic-off')?.classList.add('hidden');
@@ -1135,7 +1163,25 @@ function setupOncam(roomId: string, displayName: string): OncamSession {
       startMicMeter(stream);
     },
     onRemoteStream: (stream) => {
-      attachOncamStream(oncamRemoteVideo, stream, false);
+      // Video remote dipasang ke elemen video (muted) — audio diputar via <audio> terpisah.
+      attachOncamStream(oncamRemoteVideo, stream, true);
+    },
+    onRemoteAudioTrack: (track, stream) => {
+      console.log('[VC Audio] remote audio track received', {
+        id: track.id,
+        enabled: track.enabled,
+        muted: track.muted,
+        readyState: track.readyState,
+      });
+      // Pasang audio remote ke elemen <audio> terpisah (lebih andal daripada hanya <video>).
+      oncamRemoteAudio.muted = false;
+      oncamRemoteAudio.volume = 1;
+      oncamRemoteAudio.autoplay = true;
+      oncamRemoteAudio.setAttribute('playsinline', '');
+      if (oncamRemoteAudio.srcObject !== stream) {
+        oncamRemoteAudio.srcObject = stream;
+      }
+      void playRemoteOncamAudio();
     },
   });
   return oncamSession;
@@ -1818,8 +1864,39 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 // Oncam handlers
+async function refreshMicDevices(): Promise<void> {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputs = devices.filter((d) => d.kind === 'audioinput');
+    const current = oncamMicSelect.value;
+    oncamMicSelect.innerHTML = '';
+
+    const def = document.createElement('option');
+    def.value = '';
+    def.textContent = 'Mikrofon default';
+    oncamMicSelect.append(def);
+
+    inputs.forEach((d, idx) => {
+      const opt = document.createElement('option');
+      opt.value = d.deviceId;
+      opt.textContent = d.label || `Mikrofon ${idx + 1}`;
+      oncamMicSelect.append(opt);
+    });
+
+    if (current && inputs.some((d) => d.deviceId === current)) {
+      oncamMicSelect.value = current;
+    }
+  } catch (error) {
+    console.warn('[VC Audio] enumerateDevices gagal:', error);
+  }
+}
+
 oncamStartBtn.addEventListener('click', () => {
-  void beginOncam();
+  void (async () => {
+    await beginOncam();
+    await refreshMicDevices();
+  })();
 });
 
 oncamMicBtn.addEventListener('click', () => {
@@ -1827,6 +1904,35 @@ oncamMicBtn.addEventListener('click', () => {
   if (enabled === undefined) return;
   document.getElementById('oncam-mic-on')?.classList.toggle('hidden', !enabled);
   document.getElementById('oncam-mic-off')?.classList.toggle('hidden', enabled);
+  if (activeRoomId) {
+    void setOncamParticipant(activeRoomId, {
+      userId,
+      name: currentNickname(),
+      joinedAt: Date.now(),
+      micMuted: !enabled,
+    }).catch((error: unknown) => console.warn('[VC Audio] sync mute gagal:', error));
+  }
+});
+
+oncamMicDeviceBtn.addEventListener('click', () => {
+  oncamMicDeviceMenu.classList.toggle('hidden');
+});
+
+oncamMicSelect.addEventListener('change', () => {
+  const deviceId = oncamMicSelect.value;
+  if (!deviceId || !oncamSession) return;
+  void (async () => {
+    const label = await oncamSession.replaceMic(deviceId);
+    if (label) {
+      showToast(`Mikrofon: ${label}`, 'success');
+      await refreshMicDevices();
+      oncamMicSelect.value = deviceId;
+    }
+  })();
+});
+
+oncamAudioUnlock.addEventListener('click', () => {
+  void playRemoteOncamAudio();
 });
 
 oncamCamBtn.addEventListener('click', () => {
@@ -1841,6 +1947,7 @@ oncamHangupBtn.addEventListener('click', () => {
     await oncamSession?.hangup();
     oncamSession = null;
     resetOncamUi();
+    oncamMicDeviceMenu.classList.add('hidden');
     showToast('Video call diakhiri.', 'info');
   })();
 });

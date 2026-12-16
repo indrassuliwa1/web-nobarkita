@@ -1502,3 +1502,40 @@
   transition-duration: 500ms;
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
+/* Oncam mic device menu theme */
+#room-view[data-room-theme="midnight"] #oncam-mic-device-menu {
+  background: rgba(15, 23, 42, 0.96) !important;
+  border-color: rgba(255,255,255,0.1) !important;
+}
+#room-view[data-room-theme="midnight"] #oncam-mic-device-menu p { color: #94a3b8 !important; }
+#room-view[data-room-theme="midnight"] #oncam-mic-select {
+  background: rgba(30,41,59,0.95) !important;
+  border-color: rgba(255,255,255,0.12) !important;
+  color: #e2e8f0 !important;
+}
+#room-view[data-room-theme="midnight"] #oncam-mic-device-btn { color: #94a3b8; }
+#room-view[data-room-theme="midnight"] #oncam-mic-device-btn:hover { background: rgba(71,85,105,0.8); color: #f1f5f9; }
+
+#room-view[data-room-theme="romantic"] #oncam-mic-device-menu {
+  background: rgba(58, 24, 35, 0.96) !important;
+  border-color: rgba(253,164,175,0.18) !important;
+}
+#room-view[data-room-theme="romantic"] #oncam-mic-device-menu p { color: #fbcfe8 !important; }
+#room-view[data-room-theme="romantic"] #oncam-mic-select {
+  background: rgba(76, 29, 42, 0.9) !important;
+  border-color: rgba(253,164,175,0.2) !important;
+  color: #fff1f2 !important;
+}
+#room-view[data-room-theme="romantic"] #oncam-mic-device-btn { color: #fbcfe8; }
+#room-view[data-room-theme="romantic"] #oncam-mic-device-btn:hover { background: rgba(157,63,90,0.45); color: #fff1f2; }
+
+#room-view[data-room-theme="midnight"] #oncam-audio-unlock {
+  background: rgba(120, 83, 20, 0.2) !important;
+  border-color: rgba(251,191,36,0.25) !important;
+  color: #fcd34d !important;
+}
+#room-view[data-room-theme="romantic"] #oncam-audio-unlock {
+  background: rgba(120, 53, 20, 0.25) !important;
+  border-color: rgba(251,146,60,0.25) !important;
+  color: #fdba74 !important;
+}
