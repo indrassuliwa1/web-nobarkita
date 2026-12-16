@@ -226,7 +226,9 @@ const oncamDot = getElement<HTMLElement>('oncam-dot');
 const oncamChevronDown = getElement<HTMLElement>('oncam-chevron-down');
 const oncamChevronUp = getElement<HTMLElement>('oncam-chevron-up');
 const oncamLocalVideo = getElement<HTMLVideoElement>('oncam-local');
+const oncamLocalLabel = getElement<HTMLElement>('oncam-local-label');
 const oncamRemoteVideo = getElement<HTMLVideoElement>('oncam-remote');
+const oncamRemoteLabel = getElement<HTMLElement>('oncam-remote-label');
 const oncamRemoteAudio = getElement<HTMLAudioElement>('oncam-remote-audio');
 const oncamAudioUnlock = getElement<HTMLButtonElement>('oncam-audio-unlock');
 const oncamStartBtn = getElement<HTMLButtonElement>('oncam-start-btn');
@@ -347,6 +349,7 @@ function readNickname(): string {
   nickname = value;
   localStorage.setItem(NICKNAME_KEY, value);
   nicknameInput.value = value;
+  updateOncamNameLabels();
   return value;
 }
 
@@ -438,13 +441,15 @@ function clearChat(): void {
 
 function renderPresence(presence: Record<string, Presence>): void {
   const onlinePartner = Object.entries(presence).find(
-    ([id, entry]) => id !== userId && entry.online,
+    ([id, person]) => id !== userId && person.online,
   );
-  partnerName = onlinePartner ? onlinePartner[1].name : null;
+  const partnerName = onlinePartner?.[1].name?.trim() || '';
 
+  remoteDisplayName = partnerName;
   togglePresenceDot(Boolean(partnerName));
-  presenceLabel.textContent = partnerName ? `${partnerName} online` : 'Menunggu pasanganâ€¦';
+  presenceLabel.textContent = partnerName ? `${partnerName} online` : 'Menunggu pasangan...';
   pulseElement(presenceIndicator);
+  updateOncamNameLabels();
 }
 
 function handleRoomMeta(meta: RoomMeta | null): void {
@@ -1123,6 +1128,18 @@ function attachOncamStream(video: HTMLVideoElement, stream: MediaStream, muted: 
     if (!muted) video.muted = false;
     play();
   };
+}
+
+let remoteDisplayName = '';
+
+function updateOncamNameLabels(): void {
+  const localName = currentNickname().trim() || 'Kamu';
+  oncamLocalLabel.textContent = localName;
+  oncamLocalLabel.title = localName;
+
+  const remoteName = remoteDisplayName.trim() || 'Menunggu...';
+  oncamRemoteLabel.textContent = remoteName;
+  oncamRemoteLabel.title = remoteName;
 }
 
 function showOncamAudioUnlock(show: boolean): void {
@@ -2074,6 +2091,7 @@ function bootstrap(): void {
   initRoomTheme();
 
   nicknameInput.value = nickname;
+  updateOncamNameLabels();
   animateLobbyEntrance(lobbyView);
 
   if (!isFirebaseConfigured) {
