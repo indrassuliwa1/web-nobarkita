@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="id" class="h-full scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#dff2ff" />
+    <meta
+      name="description"
+      content="NobarKita — watch party privat untuk dua orang dengan streaming P2P WebRTC, subtitle, dan live chat."
+    />
+    <title>NobarKita — Bioskop Kecil Kita</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Caveat:wght@500;600;700&family=Nunito:wght@400;500;600;700;800&display=block"
+      rel="stylesheet"
+    />
+    <style>
+      html { scroll-behavior: smooth; }
+      body {
+        background: linear-gradient(135deg, #e4f4ff 0%, #e4f4ff 44%, #f9f2e1 100%);
+        background-attachment: fixed;
+        color: #2d4a66;
+      }
+    </style>
+  </head>
+  <body class="min-h-full bg-sky-soft font-sans text-ink antialiased">
+    <div id="app" class="relative min-h-screen overflow-x-hidden">
+      <!-- Navbar: floating glass -->
+      <nav id="main-navbar" class="sticky top-0 z-50 border-b border-slate-200/50 bg-white/70 backdrop-blur-md">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-6 px-4 py-3.5 sm:px-6">
+          <a href="#" data-nav-home class="group flex shrink-0 items-center gap-2.5">
+            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-sky-500 text-white shadow-lg shadow-sky-500/25 transition group-hover:scale-105">
+              <i data-lucide="clapperboard" class="h-4.5 w-4.5"></i>
+            </span>
+            <span class="text-lg font-extrabold tracking-tight text-slate-900">Nobar<span class="text-sky-500">Kita</span></span>
+          </a>
+
+          <div class="hidden items-center gap-8 md:flex">
+            <a href="#explore" class="text-sm font-medium text-slate-500 transition hover:text-sky-500">Jelajahi</a>
+            <a href="#howitworks" class="text-sm font-medium text-slate-500 transition hover:text-sky-500">Cara Kerja</a>
+            <a href="#features" class="text-sm font-medium text-slate-500 transition hover:text-sky-500">Fitur</a>
+            <a href="#privacy" class="text-sm font-medium text-slate-500 transition hover:text-sky-500">Privasi</a>
+          </div>
+
+          <button id="nav-cta" data-nav-start type="button" class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-sky-400 to-sky-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sky-500/30 active:translate-y-0">
+            <i data-lucide="sparkles" class="h-4 w-4"></i>
+            <span class="hidden sm:inline">Mulai Nobar</span>
+            <span class="sm:hidden">Mulai</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- LANDING VIEW -->
+      <div id="landing-view" class="block">
+        <!-- Hero: modern centered -->
+        <section class="relative overflow-hidden px-4 pb-16 pt-16 sm:px-6 sm:pt-20 lg:pb-24 lg:pt-24">
+          <!-- ambient glow (bukan awan/matahari) -->
+          <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+            <div class="absolute left-1/2 top-[-12rem] h-[30rem] w-[30rem] -translate-x-1/2 rounded-full bg-sky-300/25 blur-3xl"></div>
+            <div class="absolute -right-32 top-40 h-80 w-80 rounded-full bg-rose-300/20 blur-3xl"></div>
+            <div class="absolute -left-32 bottom-0 h-80 w-80 rounded-full bg-orange-200/25 blur-3xl"></div>
+          </div>
+
+          <div class="mx-auto max-w-3xl text-center">
+            <span class="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/60 px-4 py-2 text-xs font-semibold tracking-wide text-slate-600 shadow-sm backdrop-blur-md">
+              <i data-lucide="sparkles" class="h-3.5 w-3.5 text-orange-500"></i>
+              nonton bareng, tanpa drama
+            </span>
+
+            <h1 class="mt-7 text-5xl font-extrabold leading-[1.05] tracking-tight text-slate-900 sm:text-6xl lg:text-7xl">
+              Bioskop kecil untuk <span class="bg-gradient-to-r from-sky-400 to-sky-500 bg-clip-text text-transparent">berdua</span>.
+            </h1>
+
+            <p class="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-500 sm:text-lg">
+              Satu layar, dua hati, Tinggal putar film nya kocakkkk, owh iya disini juga bisa live chat bisa vidio call, kalo u punya pasangan awkoakwokaowk.
+            </p>
+
+            <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <button id="hero-cta" data-nav-start type="button" class="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-sky-500 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sky-500/30 active:translate-y-0">
+                <i data-lucide="sparkles" class="h-4 w-4"></i>
+                Buat Room Baru
+              </button>
+              <a href="#howitworks" class="inline-flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/60 px-6 py-3.5 text-sm font-semibold text-slate-700 shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white hover:shadow-lg">
+                <i data-lucide="play-circle" class="h-4 w-4 text-sky-500"></i>
+                Pelajari Lebih Lanjut
+              </a>
+            </div>
+
+            <!-- Interactive Mini-Player Preview (pure Tailwind, bukan gambar statis) -->
+            <div class="mx-auto mt-14 max-w-3xl text-left">
+              <div class="overflow-hidden rounded-[1.75rem] border border-white/70 bg-white/70 p-2.5 shadow-2xl shadow-slate-900/10 backdrop-blur-xl">
+                <!-- window bar -->
+                <div class="flex items-center justify-between px-2 py-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="h-2.5 w-2.5 rounded-full bg-rose-400"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-amber-300"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+                  </div>
+                  <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                    <i data-lucide="clapperboard" class="h-3.5 w-3.5 text-sky-500"></i>
+                    nobarkita · room 8F2K9A
+                  </div>
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-500">
+                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500"></span>
+                    Live
+                  </span>
+                </div>
+
+                <!-- stage -->
+                <div class="relative aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-sky-950">
+                  <div class="absolute left-1/4 top-1/4 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl"></div>
+
+                  <!-- frame film -->
+                  <div class="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+                    <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur-md">
+                      <i data-lucide="play" class="ml-0.5 h-5 w-5"></i>
+                    </div>
+                    <p class="text-[10px] font-semibold uppercase tracking-[0.3em] text-sky-200/70">now playing</p>
+                    <p class="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">Malam Ini, Kita Berdua</p>
+                    <p class="mt-2 rounded-lg bg-black/25 px-3 py-1.5 text-[11px] text-white/80 backdrop-blur-sm">…dan tak ada yang perlu dijelaskan.</p>
+                  </div>
+
+                  <!-- PiP kamera pasangan -->
+                  <div class="absolute right-3 top-3 flex gap-2">
+                    <div class="flex h-16 w-20 flex-col items-center justify-center rounded-xl border border-white/30 bg-gradient-to-br from-sky-400/80 to-indigo-500/80 shadow-lg sm:h-20 sm:w-28">
+                      <span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/25 text-[10px] font-bold text-white">K</span>
+                      <span class="mt-1 text-[9px] font-semibold text-white/90">Kamu</span>
+                    </div>
+                    <div class="flex h-16 w-20 flex-col items-center justify-center rounded-xl border border-white/30 bg-gradient-to-br from-orange-400/80 to-rose-500/80 shadow-lg sm:h-20 sm:w-28">
+                      <span class="flex h-7 w-7 items-center justify-center rounded-full bg-white/25 text-[10px] font-bold text-white">D</span>
+                      <span class="mt-1 text-[9px] font-semibold text-white/90">Dia</span>
+                    </div>
+                  </div>
+
+                  <!-- reaksi hidup -->
+                  <div class="preview-float absolute left-[18%] top-[22%] flex h-9 w-9 items-center justify-center rounded-full bg-rose-500/90 text-white shadow-lg shadow-rose-500/40">
+                    <i data-lucide="heart" class="h-4 w-4"></i>
+                  </div>
+                  <div class="preview-chat absolute bottom-[28%] left-[10%] rounded-xl border border-white/20 bg-white/15 px-3 py-1.5 text-[10px] font-medium text-white backdrop-blur-md">
+                    “HAHAHAH GAPUNYA PASANGAN 🥺”
+                  </div>
+
+                  <!-- progress tersinkronisasi -->
+                  <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-3 pb-2.5 pt-8">
+                    <div class="h-1.5 overflow-hidden rounded-full bg-white/20">
+                      <div class="preview-progress h-full rounded-full bg-gradient-to-r from-sky-400 to-rose-400"></div>
+                    </div>
+                    <div class="mt-1.5 flex justify-between text-[10px] font-medium text-white/70">
+                      <span>01:24</span>
+                      <span>02:16</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- kontrol bawah -->
+                <div class="flex items-center justify-between px-2 py-2.5">
+                  <div class="flex items-center gap-2">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-900 text-white">
+                      <i data-lucide="pause" class="h-3.5 w-3.5"></i>
+                    </span>
+                    <i data-lucide="volume-2" class="h-4 w-4 text-slate-400"></i>
+                    <span class="text-[11px] font-medium text-slate-500">01:24 / 02:16</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-semibold text-sky-600">
+                      <span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>
+                      Tersinkronisasi
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-semibold text-rose-500">
+                      <i data-lucide="message-circle" class="h-3 w-3"></i>
+                      12
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <p class="mt-3 text-center text-[11px] text-slate-400">Pratinjau tampilan — bukan pemutar film sungguhan.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Explore: Bento Grid -->
+        <section id="explore" class="relative bg-gradient-to-b from-white to-sky-50/60 py-20 sm:py-24">
+          <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <div class="mb-12 max-w-2xl">
+              <span class="text-xs font-bold uppercase tracking-[0.2em] text-sky-500">Jelajahi</span>
+              <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Jelajahi Dunia NobarKita</h2>
+              <p class="mt-3 text-slate-500">Setiap perjalanan punya cerita. Temukan cara baru untuk menikmati film bersama orang-orang terdekat.</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div class="group relative min-h-[280px] overflow-hidden rounded-3xl shadow-sm md:col-span-2 md:row-span-2">
+                <img src="/hero-storefront.jpg" alt="Ilustrasi toko kecil di jalanan Jepang" class="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/10 to-transparent"></div>
+                <div class="absolute bottom-0 left-0 p-6 text-white sm:p-8">
+                  <span class="inline-flex rounded-full border border-white/30 bg-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest backdrop-blur-md">Destinasi utama</span>
+                  <h3 class="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">Cozy Cinema</h3>
+                  <p class="mt-2 max-w-sm text-sm text-white/80">Tempat berkumpul untuk menikmati film bersama.</p>
+                </div>
+              </div>
+
+              <div class="group rounded-3xl border border-slate-200/70 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-7">
+                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-50 text-sky-500 transition group-hover:bg-sky-100">
+                  <i data-lucide="trees" class="h-6 w-6"></i>
+                </span>
+                <h3 class="mt-5 text-lg font-bold tracking-tight text-slate-900">Riverside Movie Night</h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-500">Nikmati suasana santai sambil menonton bersama.</p>
+              </div>
+
+              <div class="group rounded-3xl border border-slate-200/70 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:p-7">
+                <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-500 transition group-hover:bg-orange-100">
+                  <i data-lucide="mountain" class="h-6 w-6"></i>
+                </span>
+                <h3 class="mt-5 text-lg font-bold tracking-tight text-slate-900">Mountain Cabin</h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-500">Bioskop kecil dengan suasana pegunungan.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- How It Works -->
+        <section id="howitworks" class="relative py-20 sm:py-24">
+          <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <div class="mb-12 max-w-2xl">
+              <span class="text-xs font-bold uppercase tracking-[0.2em] text-rose-400">Cara kerja</span>
+              <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Semudah Itu Buat Nobar</h2>
+              <p class="mt-3 text-slate-500">Tiga langkah sederhana untuk mulai menonton bersama.</p>
+            </div>
+
+            <div class="grid gap-4 md:grid-cols-3">
+              <div class="rounded-3xl border border-slate-200/70 bg-white/70 p-7 shadow-sm backdrop-blur-sm transition hover:-translate-y-1 hover:shadow-lg">
+                <div class="flex items-center justify-between">
+                  <span class="text-4xl font-extrabold tracking-tight text-sky-400/30">01</span>
+                  <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-500"><i data-lucide="clapperboard" class="h-5 w-5"></i></span>
+                </div>
+                <h3 class="mt-6 text-lg font-bold tracking-tight text-slate-900">Buat Room</h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-500">Masukkan nama panggilanmu dan buat ruang nobar pribadi.</p>
+              </div>
+              <div class="rounded-3xl border border-slate-200/70 bg-white/70 p-7 shadow-sm backdrop-blur-sm transition hover:-translate-y-1 hover:shadow-lg">
+                <div class="flex items-center justify-between">
+                  <span class="text-4xl font-extrabold tracking-tight text-rose-400/30">02</span>
+                  <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-400"><i data-lucide="users" class="h-5 w-5"></i></span>
+                </div>
+                <h3 class="mt-6 text-lg font-bold tracking-tight text-slate-900">Ajak Teman</h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-500">Bagikan kode room atau link undangan kepada temanmu.</p>
+              </div>
+              <div class="rounded-3xl border border-slate-200/70 bg-white/70 p-7 shadow-sm backdrop-blur-sm transition hover:-translate-y-1 hover:shadow-lg">
+                <div class="flex items-center justify-between">
+                  <span class="text-4xl font-extrabold tracking-tight text-emerald-400/30">03</span>
+                  <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500"><i data-lucide="play-circle" class="h-5 w-5"></i></span>
+                </div>
+                <h3 class="mt-6 text-lg font-bold tracking-tight text-slate-900">Mulai Menonton</h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-500">Host memutar film, penonton ikut tersinkronisasi.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Features -->
+        <section id="features" class="relative bg-white/60 py-20 sm:py-24">
+          <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <div class="mb-12 max-w-2xl">
+              <span class="text-xs font-bold uppercase tracking-[0.2em] text-sky-500">Fitur</span>
+              <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Lebih dari Sekadar Menonton</h2>
+              <p class="mt-3 text-slate-500">Semua yang kamu butuhkan untuk menikmati film bersama.</p>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div class="group rounded-3xl border border-slate-200/70 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-500"><i data-lucide="play-circle" class="h-5 w-5"></i></span>
+                <h3 class="mt-5 text-sm font-bold tracking-tight text-slate-900">Synchronized Playback</h3>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500">Video, timestamp, play, dan pause tersinkronisasi real-time.</p>
+              </div>
+              <div class="group rounded-3xl border border-slate-200/70 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-50 text-rose-400"><i data-lucide="message-circle" class="h-5 w-5"></i></span>
+                <h3 class="mt-5 text-sm font-bold tracking-tight text-slate-900">Live Chat</h3>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500">Ngobrol dan bagikan reaksi selama film berlangsung.</p>
+              </div>
+              <div class="group rounded-3xl border border-slate-200/70 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-500"><i data-lucide="captions" class="h-5 w-5"></i></span>
+                <h3 class="mt-5 text-sm font-bold tracking-tight text-slate-900">Subtitle Support</h3>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500">Nikmati film dengan subtitle yang tersedia di perangkatmu.</p>
+              </div>
+              <div class="group rounded-3xl border border-slate-200/70 bg-white/70 p-6 shadow-sm backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
+                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500"><i data-lucide="lock" class="h-5 w-5"></i></span>
+                <h3 class="mt-5 text-sm font-bold tracking-tight text-slate-900">Private Room</h3>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500">Buat ruang pribadi dan bagikan undangan hanya kepada temanmu.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Dukungan / QR DANA -->
+        <section id="donation-section" class="hidden relative py-16 sm:py-20">
+          <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <div class="grid items-center gap-8 rounded-3xl border border-slate-200/70 bg-white/80 p-6 shadow-sm backdrop-blur-xl sm:p-10 lg:grid-cols-2">
+              <div>
+                <span class="inline-flex items-center gap-2 rounded-full border border-sky-200/70 bg-sky-50 px-3.5 py-1.5 text-[11px] font-semibold text-sky-600">
+                  <i data-lucide="heart" class="h-3.5 w-3.5 text-rose-400"></i>
+                  Traktir Developer
+                </span>
+                <h2 id="donation-title" class="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Dukung NobarKita Tetap Gratis</h2>
+                <p id="donation-description" class="mt-4 leading-relaxed text-slate-500">Bantu traktir kopi &amp; biaya server biar pengalaman nonton bareng makin lancar tanpa iklan.</p>
+
+                <div class="mt-6 rounded-2xl border border-slate-200/70 bg-slate-50/80 p-4">
+                  <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#118EE9]">DANA</p>
+                  <p id="donation-account" class="mt-1 text-sm font-bold text-slate-800">—</p>
+                </div>
+
+                <button id="donation-download" type="button" class="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-sky-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sky-500/30">
+                  <i data-lucide="folder-open" class="h-4 w-4"></i>
+                  Simpan Gambar QR
+                </button>
+              </div>
+
+              <div class="flex justify-center">
+                <div class="relative aspect-square w-full max-w-xs rounded-3xl border border-slate-200/70 bg-white p-4 shadow-lg shadow-slate-900/5">
+                  <span class="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#118EE9] px-4 py-1 text-[10px] font-bold tracking-wide text-white shadow-md shadow-sky-500/25">DANA</span>
+                  <div id="donation-qr-frame" class="flex h-full w-full items-center justify-center rounded-2xl bg-slate-50">
+                    <img id="donation-qr" class="hidden h-full w-full object-contain" alt="QR DANA NobarKita" />
+                    <div id="donation-placeholder" class="px-4 text-center">
+                      <i data-lucide="captions" class="mx-auto h-8 w-8 text-slate-300"></i>
+                      <p class="mt-2 text-xs text-slate-400">QR belum diisi admin.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Privacy -->
+        <section id="privacy" class="relative py-20 sm:py-24">
+          <div class="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-center">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-[0.2em] text-emerald-500">Privasi</span>
+              <h2 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Film Tetap di Perangkatmu</h2>
+              <p class="mt-4 leading-relaxed text-slate-500">NobarKita tidak mengharuskan kamu mengunggah file video ke server. Host memilih film dari perangkatnya sendiri, sedangkan NobarKita membantu menyinkronkan pengalaman menonton.</p>
+              <ul class="mt-7 space-y-4 text-sm text-slate-600">
+                <li class="flex items-center gap-3"><span class="h-2 w-2 shrink-0 rounded-full bg-sky-400"></span> Tidak ada upload file video ke server</li>
+                <li class="flex items-center gap-3"><span class="h-2 w-2 shrink-0 rounded-full bg-sky-400"></span> Sinkronisasi playback lewat WebRTC P2P</li>
+                <li class="flex items-center gap-3"><span class="h-2 w-2 shrink-0 rounded-full bg-sky-400"></span> Undangan room-based dan chat tersinkronisasi</li>
+              </ul>
+            </div>
+            <div class="rounded-3xl border border-slate-200/70 bg-gradient-to-br from-sky-50 to-white p-10 text-center shadow-sm">
+              <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-sky-500 shadow-sm"><i data-lucide="shield-check" class="h-8 w-8"></i></span>
+              <p class="mt-5 text-lg font-bold tracking-tight text-slate-900">Privasi Terjaga</p>
+              <p class="mt-2 text-sm text-slate-500">Tanpa tracking, tanpa iklan. Cukup kamu dan dia.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- CTA penutup dengan ilustrasi ambient -->
+        <section class="relative overflow-hidden py-24 sm:py-28">
+          <img src="/hero-storefront.jpg" alt="" aria-hidden="true" class="absolute inset-0 h-full w-full scale-105 object-cover opacity-20 blur-[2px]" loading="lazy" />
+          <div class="absolute inset-0 bg-gradient-to-b from-white/85 via-sky-50/75 to-white/90"></div>
+          <div class="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
+            <span class="text-xs font-bold uppercase tracking-[0.2em] text-rose-400">Satu link, dua orang, satu malam</span>
+            <h2 class="mt-4 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">Film Lebih Seru Kalau Bareng.</h2>
+            <p class="mt-5 text-base text-slate-500">Yuk, ajak temanmu dan mulai cerita nobar kalian hari ini.</p>
+            <button id="landing-cta" data-nav-start type="button" class="mt-9 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-sky-400 to-sky-500 px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-sky-500/30 active:translate-y-0">
+              <i data-lucide="sparkles" class="h-4 w-4"></i>
+              Mulai Nobar Sekarang
+            </button>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="border-t border-slate-200/70 bg-white/70 py-12 backdrop-blur-md">
+          <div class="mx-auto max-w-6xl px-4 sm:px-6">
+            <div class="grid gap-8 sm:grid-cols-2 md:grid-cols-4">
+              <div>
+                <div class="flex items-center gap-2 text-base font-extrabold tracking-tight text-slate-900">
+                  <i data-lucide="clapperboard" class="h-5 w-5 text-sky-500"></i>
+                  Nobar<span class="text-sky-500">Kita</span>
+                </div>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500">Watch party privat dengan streaming P2P. Nonton bareng, tanpa drama.</p>
+              </div>
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-900">Produk</p>
+                <ul class="mt-3 space-y-2 text-xs text-slate-500">
+                  <li><a href="#explore" class="transition hover:text-sky-500">Jelajahi</a></li>
+                  <li><a href="#howitworks" class="transition hover:text-sky-500">Cara Kerja</a></li>
+                  <li><a href="#features" class="transition hover:text-sky-500">Fitur</a></li>
+                </ul>
+              </div>
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-900">Teknologi</p>
+                <ul class="mt-3 space-y-2 text-xs text-slate-500">
+                  <li>Vite</li>
+                  <li>TypeScript · Tailwind CSS</li>
+                  <li>Firebase · WebRTC</li>
+                  <li>GSAP</li>
+                </ul>
+              </div>
+              <div>
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-900">Lainnya</p>
+                <ul class="mt-3 space-y-2 text-xs text-slate-500">
+                  <li><a href="#privacy" class="transition hover:text-sky-500">Privasi</a></li>
+                  <li><a href="#" class="transition hover:text-sky-500">Kontak</a></li>
+                </ul>
+              </div>
+            </div>
+            <div class="mt-10 border-t border-slate-200/70 pt-6 text-center text-xs text-slate-400">
+              &copy; 2026 NobarKita. Dibuat dengan <span class="text-rose-400">♥</span> untuk nonton bareng.
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      <!-- APP VIEW (hidden by default) -->
+      <div id="app-view" class="hidden">
+        <!-- Lobby -->
+        <section id="lobby-view" class="relative mx-auto flex min-h-screen w-full max-w-6xl flex-col justify-center px-4 py-8 sm:px-6 lg:py-10">
+          <header class="mb-7 flex flex-col items-center text-center" data-lobby-item>
+            <div class="logo-plaque">
+              <span class="logo-reel">
+                <i data-lucide="clapperboard" class="h-6 w-6"></i>
+              </span>
+              <div class="text-left">
+                <p class="font-script -mb-1 text-lg leading-none text-coral">nonton bareng, tanpa drama</p>
+                <h1 class="font-display text-3xl font-extrabold leading-none tracking-tight text-ink sm:text-4xl">
+                  Nobar<span class="text-sky-deep">Kita</span>
+                </h1>
+              </div>
+            </div>
+
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <span class="sky-pill">
+                <i data-lucide="sparkles" class="h-3.5 w-3.5 text-gold"></i>
+                Watch party privat
+              </span>
+              <span class="sky-pill">
+                <i data-lucide="users" class="h-3.5 w-3.5 text-sky-deep"></i>
+                Hanya 2 orang
+              </span>
+              <span class="sky-pill">
+                <i data-lucide="film" class="h-3.5 w-3.5 text-coral"></i>
+                P2P WebRTC
+              </span>
+            </div>
+
+            <p class="mt-4 max-w-2xl px-2 text-sm leading-relaxed text-ink-soft sm:text-base">
+              Host memilih film dari perangkatnya, viewer langsung ikut menonton. Layar, subtitle,
+              dan obrolan tetap bareng — tanpa perlu upload file.
+            </p>
+          </header>
+
+          <div
+            id="config-warning"
+            class="mb-5 hidden rounded-2xl border-2 border-coral/35 bg-paper/95 px-4 py-3 text-sm text-ink shadow-[0_3px_0_rgba(45,74,102,0.12)]"
+            role="alert"
+          >
+            <p class="font-display font-bold text-coral">Firebase belum dikonfigurasi</p>
+            <p class="mt-1 text-ink-soft">
+              Salin <code class="code-chip">.env.example</code> menjadi
+              <code class="code-chip">.env</code>, isi kredensial Firebase, lalu restart
+              <code class="code-chip">npm run dev</code>.
+            </p>
+          </div>
+
+          <div class="grid gap-5 lg:grid-cols-[1.06fr_0.94fr] lg:items-stretch">
+            <article class="hero-frame paper-card relative flex min-h-[320px] flex-col overflow-hidden sm:min-h-[380px] lg:min-h-0" data-lobby-item>
+              <div class="awning h-3 shrink-0"></div>
+              <div class="relative min-h-0 flex-1">
+                <img src="/hero-storefront.jpg" alt="Ilustrasi toko" class="absolute inset-0 h-full w-full object-cover" loading="eager" />
+                <div class="absolute inset-0 bg-gradient-to-t from-ink/65 via-ink/10 to-transparent"></div>
+                <span class="absolute left-4 top-4 flex items-center gap-1.5 rounded-full border-2 border-white/70 bg-paper/95 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-ink shadow-sm">
+                  <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-leaf"></span>
+                  Open · 2 kursi
+                </span>
+                <span class="absolute right-4 top-4 flex h-11 w-11 rotate-6 items-center justify-center rounded-2xl border-2 border-white/80 bg-coral text-white shadow-lg">
+                  <i data-lucide="heart" class="h-5 w-5"></i>
+                </span>
+                <div class="absolute inset-x-3 bottom-3 rounded-[1.25rem] border-2 border-white/75 bg-paper/95 p-4 shadow-[0_8px_30px_-12px_rgba(45,74,102,0.6)] backdrop-blur sm:inset-x-4 sm:bottom-4 sm:p-5">
+                  <p class="font-script text-xl leading-none text-coral sm:text-2xl">malam ini, bioskop kecil kita</p>
+                  <p class="mt-2 text-xs leading-relaxed text-ink-soft sm:text-sm">
+                    Satu orang jadi host, satu orang jadi penonton. Film diputar dari perangkat host
+                    dan dikirim langsung lewat WebRTC.
+                  </p>
+                  <div class="mt-3 flex flex-wrap gap-1.5">
+                    <span class="mini-chip"><i data-lucide="film" class="h-3 w-3"></i> 1 layar</span>
+                    <span class="mini-chip"><i data-lucide="captions" class="h-3 w-3"></i> subtitle</span>
+                    <span class="mini-chip"><i data-lucide="message-circle" class="h-3 w-3"></i> live chat</span>
+                    <span class="mini-chip"><i data-lucide="shield-check" class="h-3 w-3"></i> privat</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <div class="flex flex-col gap-5">
+              <div class="paper-card relative overflow-hidden p-5 sm:p-6" data-lobby-item>
+                <div class="awning absolute inset-x-0 top-0 h-2.5"></div>
+                <div class="mt-2 flex items-start gap-3">
+                  <span class="icon-badge bg-sky-100 text-sky-deep">
+                    <i data-lucide="clapperboard" class="h-5 w-5"></i>
+                  </span>
+                  <div>
+                    <p class="eyebrow">mulai sesi</p>
+                    <h2 class="font-display text-xl font-extrabold leading-tight text-ink">Buat Room Baru</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-soft">
+                      Jadi host, pilih film, lalu bagikan link ke pasanganmu.
+                    </p>
+                  </div>
+                </div>
+                <form id="create-form" class="mt-4 space-y-3" novalidate>
+                  <div>
+                    <label for="nickname-input" class="field-label">Nama panggilan kamu</label>
+                    <input id="nickname-input" name="nickname" type="text" maxlength="24" autocomplete="nickname" placeholder="Misal: Rizky" class="field" />
+                  </div>
+                  <button id="create-button" type="submit" class="btn btn-primary w-full">
+                    <i data-lucide="sparkles" class="h-4 w-4"></i>
+                    Buat Room Baru
+                  </button>
+                </form>
+              </div>
+
+              <div class="paper-card relative overflow-hidden p-5 sm:p-6" data-lobby-item>
+                <div class="awning awning-coral absolute inset-x-0 top-0 h-2.5"></div>
+                <div class="mt-2 flex items-start gap-3">
+                  <span class="icon-badge bg-coral/10 text-coral">
+                    <i data-lucide="users" class="h-5 w-5"></i>
+                  </span>
+                  <div>
+                    <p class="eyebrow text-coral">tamu undangan</p>
+                    <h2 class="font-display text-xl font-extrabold leading-tight text-ink">Gabung Room</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-soft">
+                      Masukkan kode dari host. Kamu langsung jadi viewer.
+                    </p>
+                  </div>
+                </div>
+                <form id="join-form" class="mt-4 space-y-3" novalidate>
+                  <div>
+                    <label for="room-code-input" class="field-label">Kode room</label>
+                    <input id="room-code-input" name="roomCode" type="text" maxlength="6" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="NB89XK" class="field font-mono text-base uppercase tracking-[0.32em] placeholder:tracking-[0.32em]" />
+                  </div>
+                  <button id="join-button" type="submit" class="btn btn-coral w-full">
+                    <i data-lucide="log-in" class="h-4 w-4"></i>
+                    Gabung Room
+                  </button>
+                </form>
+                <div class="mt-4 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-ink-soft/70">
+                  <span class="h-px flex-1 bg-ink/10"></span>
+                  <span>atau pakai link undangan</span>
+                  <span class="h-px flex-1 bg-ink/10"></span>
+                </div>
+                <p class="mt-2 text-center text-[11px] leading-relaxed text-ink-soft">
+                  Link <code class="code-chip">?room=ABCDEF</code> otomatis mengisi kode.
+                </p>
+              </div>
+
+              <div class="note-tape relative rounded-2xl border-2 border-ink/10 bg-cream/90 p-4 shadow-[0_4px_0_rgba(45,74,102,0.08)]" data-lobby-item>
+                <div class="flex items-start gap-3">
+                  <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-leaf/25 bg-leaf/10 text-leaf">
+                    <i data-lucide="shield-check" class="h-4 w-4"></i>
+                  </span>
+                  <p class="text-xs leading-relaxed text-ink-soft">
+                    <span class="font-extrabold text-ink">File tetap di perangkatmu.</span>
+                    Video tidak diunggah ke server. Firebase hanya mengatur sinyal, status putar, chat, dan kehadiran.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Room -->
+        <section id="room-view" data-room-theme="cozy" class="relative hidden min-h-screen flex-col transition-colors duration-500 lg:h-[100dvh] lg:min-h-0">
+          <header id="room-topbar" class="room-topbar sticky top-0 z-30 h-16 border-b border-slate-200/60 bg-white/80 backdrop-blur-md transition-colors duration-500">
+            <div class="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-sky-500 text-white shadow-md shadow-sky-500/20">
+                  <i data-lucide="clapperboard" class="h-4.5 w-4.5"></i>
+                </span>
+                <span class="room-brand truncate text-base font-extrabold tracking-tight text-slate-900">Nobar<span class="text-sky-500">Kita</span></span>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div id="theme-switcher" class="theme-switcher inline-flex items-center gap-1 rounded-full border border-slate-200/70 bg-white/70 p-1 backdrop-blur-sm transition-colors duration-500" aria-label="Pilih tema suasana">
+                  <button type="button" class="theme-btn" data-theme="cozy" title="Cozy Daylight" aria-label="Cozy Daylight" aria-pressed="true">
+                    <i data-lucide="sun" class="h-3.5 w-3.5"></i>
+                  </button>
+                  <button type="button" class="theme-btn" data-theme="midnight" title="Midnight Cinema" aria-label="Midnight Cinema" aria-pressed="false">
+                    <i data-lucide="moon-star" class="h-3.5 w-3.5"></i>
+                  </button>
+                  <button type="button" class="theme-btn" data-theme="romantic" title="Romantic Sunset" aria-label="Romantic Sunset" aria-pressed="false">
+                    <i data-lucide="sunset" class="h-3.5 w-3.5"></i>
+                  </button>
+                </div>
+                <div id="presence-indicator" class="inline-flex items-center gap-2 rounded-full border border-slate-200/70 bg-white/70 px-3 py-1.5">
+                  <span id="presence-dot" class="presence-dot"></span>
+                  <span id="presence-label" class="max-w-[9.5rem] truncate text-xs font-medium text-slate-600">Menunggu pasangan...</span>
+                </div>
+
+                <button id="room-code-button" type="button" class="inline-flex items-center gap-2 rounded-full border border-sky-200/70 bg-sky-50 px-3 py-1.5 text-xs font-bold tracking-widest text-sky-600 transition hover:bg-sky-100" title="Salin link undangan">
+                  <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+                  <span id="room-code-label">------</span>
+                </button>
+
+                <button id="leave-button" type="button" class="flex h-9 w-9 items-center justify-center rounded-full bg-rose-50 text-rose-500 transition hover:bg-rose-100" title="Keluar dari room" aria-label="Keluar dari room">
+                  <i data-lucide="log-out" class="h-4 w-4"></i>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main class="relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-row lg:overflow-hidden xl:gap-6">
+            <!-- Kolom pemutar -->
+            <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+              <div class="sticky top-20 z-20 lg:static">
+                <!-- Cinema canvas -->
+                <div id="cinema-canvas" class="relative aspect-video w-full overflow-hidden rounded-2xl bg-slate-950 shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 transition-shadow duration-500">
+                  <video id="video-player" class="h-full w-full bg-slate-950" controls playsinline preload="metadata"></video>
+
+                  <div id="ready-overlay" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-slate-950/80 px-5 text-center backdrop-blur-sm">
+                    <span class="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/20">
+                      <i data-lucide="play" class="ml-0.5 h-5 w-5"></i>
+                    </span>
+                    <div>
+                      <h2 id="ready-title" class="text-lg font-bold tracking-tight text-white sm:text-xl">Siap Nonton?</h2>
+                      <p id="ready-description" class="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-slate-300 sm:text-sm">
+                        Klik tombol di bawah untuk mengaktifkan audio &amp; video, lalu muat film yang akan diputar.
+                      </p>
+                    </div>
+                    <button id="ready-button" type="button" class="ready-sync-btn rounded-full bg-gradient-to-r from-sky-400 to-sky-500 px-5 py-2.5 text-xs font-semibold text-white shadow-lg shadow-sky-500/25 transition hover:-translate-y-0.5 sm:text-sm">
+                      Klik untuk Sinkronisasi
+                    </button>
+                  </div>
+
+                  <div id="video-error" role="alert" class="absolute inset-x-3 top-3 z-20 hidden items-start gap-2 rounded-xl border border-rose-200 bg-white/95 px-3 py-2 text-xs leading-relaxed text-slate-700 shadow-lg transition-colors duration-500">
+                    <i data-lucide="triangle-alert" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500"></i>
+                    <p id="video-error-text" class="min-w-0"></p>
+                  </div>
+
+                  <!-- Layer efek real-time (tetap di dalam container, aman di fullscreen) -->
+                  <div id="effect-layer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden" aria-hidden="true"></div>
+                </div>
+
+                <!-- Bar reaksi & prank -->
+                <div id="reaction-bar" class="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/70 bg-white/90 p-2 shadow-sm backdrop-blur-md transition-colors duration-500">
+                  <span class="px-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Reaksi</span>
+
+                  <button type="button" data-effect="heart" class="fx-button" aria-label="Reaksi cinta">❤️</button>
+                  <button type="button" data-effect="laugh" class="fx-button" aria-label="Reaksi tertawa">😂</button>
+                  <button type="button" data-effect="scared" class="fx-button" aria-label="Reaksi kaget">😱</button>
+                  <button type="button" data-effect="hide" class="fx-button" aria-label="Reaksi malu">🙈</button>
+                  <button type="button" data-effect="fire" class="fx-button" aria-label="Reaksi panas">🔥</button>
+
+                  <span class="mx-1 h-5 w-px bg-slate-200"></span>
+
+                  <button id="fx-jumpscare" type="button" data-effect="jumpscare" data-prank="true" class="fx-prank">
+                    <span>👻</span>
+                    <span class="hidden sm:inline">Kagetin</span>
+                    <span data-cooldown class="fx-cooldown"></span>
+                  </button>
+                  <button id="fx-blackout" type="button" data-effect="blackout" data-prank="true" class="fx-prank">
+                    <span>⚡</span>
+                    <span class="hidden sm:inline">Mati Lampu</span>
+                    <span data-cooldown class="fx-cooldown"></span>
+                  </button>
+
+                  <button id="fx-fullscreen" type="button" class="fx-fullscreen-btn ml-auto flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-700" aria-label="Fullscreen">
+                    <i data-lucide="maximize-2" id="fx-fullscreen-open" class="h-4 w-4"></i>
+                    <i data-lucide="minimize-2" id="fx-fullscreen-close" class="hidden h-4 w-4"></i>
+                  </button>
+                </div>
+
+                <!-- Bar sumber video (host) -->
+                <div id="host-source-tools" class="host-control-bar mt-3 hidden flex-wrap items-center gap-2 rounded-2xl border border-slate-200/70 bg-white/90 p-2 shadow-sm backdrop-blur-md transition-colors duration-500">
+                  <label class="host-file-btn inline-flex cursor-pointer items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-sky-50 hover:text-sky-600">
+                    <i data-lucide="folder-open" class="h-4 w-4"></i>
+                    File lokal
+                    <input id="video-file-input" type="file" accept="video/mp4,video/webm,video/x-matroska,video/*" class="hidden" />
+                  </label>
+
+                  <label class="host-sub-btn inline-flex cursor-pointer items-center gap-2 rounded-xl bg-rose-50/70 px-3 py-2 text-xs font-semibold text-rose-500 transition hover:bg-rose-100">
+                    <i data-lucide="captions" class="h-4 w-4"></i>
+                    Subtitle
+                    <input id="subtitle-input" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" class="hidden" />
+                  </label>
+
+                  <form id="url-form" class="flex min-w-0 flex-1 items-center gap-2 sm:ml-auto sm:max-w-md" novalidate>
+                    <div class="relative min-w-0 flex-1">
+                      <i data-lucide="link-2" class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                      <input id="url-input" type="url" placeholder="Tempel direct link..." class="host-url-input w-full rounded-xl border border-slate-200/70 bg-white py-2 pl-9 pr-3 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 transition-colors duration-500" />
+                    </div>
+                    <button type="submit" class="host-load-btn rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-700">Muat</button>
+                  </form>
+                </div>
+
+                <!-- Bar kontrol viewer -->
+                <div id="viewer-bar" class="host-control-bar mt-3 hidden flex-wrap items-center gap-3 rounded-2xl border border-slate-200/70 bg-white/90 p-2.5 shadow-sm backdrop-blur-md transition-colors duration-500">
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-500">
+                    <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500"></span>
+                    Live
+                  </span>
+                  <span id="viewer-status" class="min-w-0 truncate text-xs font-medium text-slate-500">Menunggu host…</span>
+
+                  <div class="ml-auto flex w-full items-center gap-2 sm:w-auto">
+                    <button id="viewer-play-button" type="button" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white transition hover:bg-slate-700" aria-label="Play/Pause">
+                      <i data-lucide="play" id="viewer-play-icon" class="h-4 w-4"></i>
+                      <i data-lucide="pause" id="viewer-pause-icon" class="hidden h-4 w-4"></i>
+                    </button>
+
+                    <span id="viewer-current-time" class="font-mono text-[11px] font-semibold text-slate-500">00:00:00</span>
+                    <input id="viewer-seek" type="range" min="0" max="1000" step="1" value="0" class="range-cute min-w-0 flex-1 sm:w-56" aria-label="Posisi tontonan" />
+                    <span id="viewer-duration" class="font-mono text-[11px] text-slate-400">00:00:00</span>
+
+                    <button id="viewer-mute-button" type="button" class="viewer-mute-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 transition hover:bg-slate-200" aria-label="Bisukan suara">
+                      <i data-lucide="volume-2" id="viewer-volume-on-icon" class="h-4 w-4"></i>
+                      <i data-lucide="volume-x" id="viewer-volume-off-icon" class="hidden h-4 w-4"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="host-note" class="hidden flex-1 items-end px-1 pb-2 lg:flex">
+                <p id="host-hint-pill" class="host-hint-pill inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 text-[11px] text-slate-500 backdrop-blur-sm transition-colors duration-500">
+                  <i data-lucide="info" class="h-3.5 w-3.5 text-sky-500"></i>
+                  Host: pilih file video, stream dikirim ke viewer otomatis.
+                </p>
+              </div>
+            </div>
+
+            <!-- Sidebar: Video Call + Live Chat -->
+            <aside class="flex h-[72vh] min-h-0 flex-col gap-3 lg:h-auto lg:w-[360px] lg:shrink-0 xl:w-[380px]">
+              <!-- Video Call panel -->
+              <div id="oncam-panel" class="hidden shrink-0 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/85 shadow-sm backdrop-blur-xl transition-colors duration-500">
+                <button id="oncam-header" type="button" class="flex w-full items-center justify-between gap-2 bg-slate-50/70 px-3.5 py-2.5 transition-colors duration-500" aria-label="Minimize / expand video call">
+                  <span class="flex min-w-0 items-center gap-2">
+                    <span id="oncam-dot" class="h-2 w-2 shrink-0 rounded-full bg-slate-400"></span>
+                    <span class="text-xs font-bold tracking-tight text-slate-900">Video Call</span>
+                    <span id="oncam-status" class="truncate text-[10px] font-medium text-slate-500">Belum mulai</span>
+                  </span>
+                  <i data-lucide="chevron-down" id="oncam-chevron-down" class="h-4 w-4 shrink-0 text-slate-400"></i>
+                  <i data-lucide="chevron-up" id="oncam-chevron-up" class="hidden h-4 w-4 shrink-0 text-slate-400"></i>
+                </button>
+
+                <div id="oncam-body" class="p-3">
+                  <div class="grid grid-cols-2 gap-2">
+                    <div class="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900">
+                      <video id="oncam-local" class="h-full w-full -scale-x-100 object-cover" muted playsinline autoplay></video>
+                      <span class="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/60 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur-sm">Kamu</span>
+                    </div>
+                    <div class="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900">
+                      <video id="oncam-remote" class="h-full w-full object-cover" playsinline autoplay></video>
+                      <span class="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/60 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur-sm">Pasangan</span>
+                    </div>
+                  </div>
+
+                  <div class="mt-2.5 flex items-center justify-center gap-2">
+                    <button id="oncam-start-btn" type="button" class="rounded-full bg-gradient-to-r from-sky-400 to-sky-500 px-3.5 py-2 text-[11px] font-semibold text-white shadow-md shadow-sky-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50">Mulai VC</button>
+                    <button id="oncam-mic-btn" type="button" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Mikrofon" disabled>
+                      <i data-lucide="mic" id="oncam-mic-on" class="h-4 w-4"></i>
+                      <i data-lucide="mic-off" id="oncam-mic-off" class="hidden h-4 w-4"></i>
+                    </button>
+                    <button id="oncam-cam-btn" type="button" class="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Kamera" disabled>
+                      <i data-lucide="video" id="oncam-cam-on" class="h-4 w-4"></i>
+                      <i data-lucide="video-off" id="oncam-cam-off" class="hidden h-4 w-4"></i>
+                    </button>
+                    <button id="oncam-hangup-btn" type="button" class="flex h-8 w-8 items-center justify-center rounded-full bg-rose-50 text-rose-500 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Akhiri panggilan" disabled>
+                      <i data-lucide="phone-off" class="h-4 w-4"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Chat -->
+              <div id="chat-panel" class="chat-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/70 bg-white/85 shadow-sm backdrop-blur-xl transition-colors duration-500">
+                <div class="chat-head flex items-center justify-between border-b border-slate-200/60 px-4 py-3 transition-colors duration-500">
+                  <div class="flex items-center gap-2">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-500">
+                      <i data-lucide="message-circle" class="h-4 w-4"></i>
+                    </span>
+                    <div class="leading-none">
+                      <p class="text-sm font-bold tracking-tight text-slate-900">Live Chat</p>
+                      <p class="mt-0.5 text-[10px] text-slate-400">obrolan berdua</p>
+                    </div>
+                  </div>
+                  <span id="chat-count" class="chat-count">0</span>
+                </div>
+
+                <div id="messages-list" class="chat-lines flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+                  <div id="chat-empty" class="flex h-full flex-col items-center justify-center gap-2 text-center">
+                    <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 text-sky-400">
+                      <i data-lucide="popcorn" class="h-5 w-5"></i>
+                    </span>
+                    <p class="text-xs leading-relaxed text-slate-400">Belum ada pesan.<br />Sapa pasanganmu duluan!</p>
+                  </div>
+                </div>
+
+                <form id="chat-form" class="border-t border-slate-200/60 bg-white/70 p-3 transition-colors duration-500" novalidate>
+                  <div class="flex items-end gap-2">
+                    <input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Tulis pesan..." class="min-w-0 flex-1 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-xs text-slate-700 outline-none placeholder:text-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-100" />
+                    <button type="submit" class="send-button" aria-label="Kirim pesan">
+                      <i data-lucide="send" class="h-4 w-4"></i>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </aside>
+          </main>
+        </section>
+      </div>
+
+      <div id="toast-root" class="pointer-events-none fixed inset-x-0 top-4 z-50 flex flex-col items-center gap-2 px-4"></div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

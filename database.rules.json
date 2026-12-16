@@ -1,0 +1,107 @@
+{
+  "rules": {
+    "settings": {
+      "donation": {
+        ".read": true,
+        ".write": "auth != null",
+        ".validate": "newData.hasChildren(['isActive', 'title', 'description', 'accountName', 'qrImageUrl']) && newData.child('isActive').isBoolean() && newData.child('title').isString() && newData.child('description').isString() && newData.child('accountName').isString() && newData.child('qrImageUrl').isString()"
+      }
+    },
+    "rooms": {
+      "$roomId": {
+        ".read": true,
+        ".write": true,
+        "meta": {
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "hostName": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "hostId": {
+            ".validate": "newData.isString() && newData.val().length <= 64 || newData.val() === null"
+          },
+          "videoUrl": {
+            ".validate": "newData.isString() && newData.val().length <= 2048 || newData.val() === null"
+          },
+          "$other": { ".validate": false }
+        },
+        "videoState": {
+          "isPlaying": { ".validate": "newData.isBoolean()" },
+          "currentTime": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "updatedBy": { ".validate": "newData.isString()" },
+          "$other": { ".validate": false }
+        },
+        "messages": {
+          "$messageId": {
+            "id": { ".validate": "newData.isString()" },
+            "sender": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "text": { ".validate": "newData.isString() && newData.val().length <= 500" },
+            "type": { ".validate": "newData.isString() && (newData.val() === 'user' || newData.val() === 'system')" },
+            "timestamp": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "presence": {
+          "$userId": {
+            "name": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "online": { ".validate": "newData.isBoolean()" },
+            "lastSeen": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "webrtc": {
+          "viewer": {
+            ".validate": "newData.hasChildren(['userId', 'name', 'joinedAt'])"
+          },
+          "offer": {
+            ".validate": "newData.hasChildren(['type', 'sdp', 'from', 'sessionId', 'createdAt'])"
+          },
+          "answer": {
+            ".validate": "newData.hasChildren(['type', 'sdp', 'from', 'sessionId', 'createdAt'])"
+          },
+          "hostCandidates": {
+            "$candidateId": {
+              ".validate": "newData.hasChildren(['candidate', 'from', 'role', 'sessionId', 'createdAt'])"
+            }
+          },
+          "viewerCandidates": {
+            "$candidateId": {
+              ".validate": "newData.hasChildren(['candidate', 'from', 'role', 'sessionId', 'createdAt'])"
+            }
+          },
+          "$other": { ".validate": false }
+        },
+        "oncam": {
+          ".read": true,
+          ".write": true,
+          "offer": {
+            ".validate": "newData.hasChildren(['type', 'sdp', 'from', 'sessionId', 'createdAt']) && newData.child('type').val() === 'offer' && newData.child('sdp').isString() && newData.child('from').isString() && newData.child('sessionId').isString() && newData.child('createdAt').isNumber()"
+          },
+          "answer": {
+            ".validate": "newData.hasChildren(['type', 'sdp', 'from', 'sessionId', 'createdAt']) && newData.child('type').val() === 'answer' && newData.child('sdp').isString() && newData.child('from').isString() && newData.child('sessionId').isString() && newData.child('createdAt').isNumber()"
+          },
+          "callerCandidates": {
+            "$candidateId": {
+              ".validate": "newData.hasChildren(['candidate', 'from', 'sessionId', 'createdAt']) && newData.child('candidate').isString() && newData.child('from').isString() && newData.child('sessionId').isString() && newData.child('createdAt').isNumber()"
+            }
+          },
+          "calleeCandidates": {
+            "$candidateId": {
+              ".validate": "newData.hasChildren(['candidate', 'from', 'sessionId', 'createdAt']) && newData.child('candidate').isString() && newData.child('from').isString() && newData.child('sessionId').isString() && newData.child('createdAt').isNumber()"
+            }
+          },
+          "participants": {
+            "$participantId": {
+              ".validate": "newData.hasChildren(['userId', 'name', 'joinedAt']) && newData.child('userId').isString() && newData.child('name').isString() && newData.child('joinedAt').isNumber() && $participantId === newData.child('userId').val()"
+            }
+          },
+          "$other": { ".validate": false }
+        },
+        "effects": {
+          "$effectId": {
+            ".validate": "newData.hasChildren(['id', 'type', 'senderId', 'timestamp']) && newData.child('id').isString() && newData.child('type').isString() && newData.child('senderId').isString() && newData.child('timestamp').isNumber() && $effectId === newData.child('id').val()"
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
