@@ -26,16 +26,31 @@ export function logWebRtcConfigOnce(): void {
   console.log(`[WebRTC] TURN configured: ${isTurnConfigured()}`);
 }
 
-export function createRtcConfiguration(): RTCConfiguration {
+function getStunIceServers(): RTCIceServer[] {
+  return [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.relay.metered.ca:80' },
+  ];
+}
+
+/** Stream film (host-viewer): STUN saja agar file video besar tidak lewat relay TURN. */
+export function createFilmRtcConfiguration(): RTCConfiguration {
+  return {
+    iceServers: getStunIceServers(),
+    iceCandidatePoolSize: 10,
+    bundlePolicy: 'balanced',
+    rtcpMuxPolicy: 'require',
+  };
+}
+
+/** Video call (kamera+mic): boleh pakai TURN untuk NAT ketat/data seluler. */
+export function createOncamRtcConfiguration(): RTCConfiguration {
   const turnUrl = optionalEnv('VITE_TURN_URL');
   const turnUrlTls = optionalEnv('VITE_TURN_URL_TLS');
   const username = optionalEnv('VITE_TURN_USERNAME');
   const credential = optionalEnv('VITE_TURN_CREDENTIAL');
 
-  const iceServers: RTCIceServer[] = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun.relay.metered.ca:80' },
-  ];
+  const iceServers: RTCIceServer[] = getStunIceServers();
 
   if (username && credential) {
     iceServers.push({
@@ -68,14 +83,14 @@ export function createRtcConfiguration(): RTCConfiguration {
   };
 }
 
-/** Resolusi & frame rate hemat bandwidth agar tidak mengganggu streaming nobar. */
+/** Resolusi & frame rate hemat bandwidth/kuota TURN (tampilan PiP/kotak kecil). */
 export const ONCAM_VIDEO_CONSTRAINTS: MediaTrackConstraints = {
-  width: { ideal: 640, max: 854 },
-  height: { ideal: 360, max: 480 },
-  frameRate: { ideal: 20, max: 24 },
+  width: { ideal: 420, max: 480 },
+  height: { ideal: 315, max: 360 },
+  frameRate: { ideal: 18, max: 20 },
 };
 
-/** Echo cancellation dll. agar suara film dari speaker tidak mantul ke mic. */
+/** Audio jernih tapi hemat bandwidth. */
 export const ONCAM_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
   echoCancellation: true,
   noiseSuppression: true,

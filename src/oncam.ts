@@ -11,7 +11,7 @@ import {
   type OncamDescriptionPayload,
   type OncamPeer,
 } from './firebase';
-import { createRtcConfiguration, getOncamConstraints } from './webrtcConfig';
+import { createOncamRtcConfiguration, getOncamConstraints } from './webrtcConfig';
 import { createSessionId } from './utils';
 
 /* -------------------------------------------------------------------------- */
@@ -251,12 +251,35 @@ export function createOncamSession(
     };
   }
 
+  async function tuneSenderBitrates(pc: RTCPeerConnection): Promise<void> {
+    for (const sender of pc.getSenders()) {
+      const track = sender.track;
+      if (!track) continue;
+      try {
+        const params = sender.getParameters();
+        if (!params.encodings || params.encodings.length === 0) {
+          params.encodings = [{}];
+        }
+        if (track.kind === 'video') {
+          params.encodings[0].maxBitrate = 250_000;
+          params.encodings[0].maxFramerate = 20;
+        } else if (track.kind === 'audio') {
+          params.encodings[0].maxBitrate = 32_000;
+        }
+        await sender.setParameters(params);
+      } catch (error) {
+        console.warn('[VC Audio] Gagal set sender parameters:', error);
+      }
+    }
+  }
+
   function createPeer(): RTCPeerConnection {
-    const pc = new RTCPeerConnection(createRtcConfiguration());
+    const pc = new RTCPeerConnection(createOncamRtcConfiguration());
     peer = pc;
     addLocalTracks(pc);
     bindPeer(pc);
     bindIceConnectionState(pc);
+    void tuneSenderBitrates(pc);
     return pc;
   }
 
@@ -555,6 +578,10 @@ export function createOncamSession(
         localStream.addTrack(newTrack);
       } else {
         localStream = newStream;
+      }
+
+      if (peer) {
+        void tuneSenderBitrates(peer);
       }
 
       console.log('[VC Audio] replaceMic', {

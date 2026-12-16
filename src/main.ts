@@ -30,6 +30,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Ticket,
   Sun,
   Sunset,
   Trees,
@@ -158,10 +159,11 @@ function initRoomTheme(): void {
   });
 }
 
-const createForm = getElement<HTMLFormElement>('create-form');
 const nicknameInput = getElement<HTMLInputElement>('nickname-input');
 const createButton = getElement<HTMLButtonElement>('create-button');
 
+const joinHeroButton = getElement<HTMLButtonElement>('join-hero-button');
+const joinPanel = getElement<HTMLElement>('join-panel');
 const joinForm = getElement<HTMLFormElement>('join-form');
 const roomCodeInput = getElement<HTMLInputElement>('room-code-input');
 const joinButton = getElement<HTMLButtonElement>('join-button');
@@ -668,7 +670,7 @@ function handleRtcStatus(status: WebRtcStatus, detail?: string): void {
       connecting: 'Menghubungkan jaringan...',
       connected: 'Terhubung',
       reconnecting: 'Koneksi terputus, mencoba lagi...',
-      failed: 'Gagal menembus jaringan — coba refresh atau periksa konfigurasi TURN',
+      failed: 'Gagal menembus jaringan (NAT ketat). Coba mode Link/URL Video.',
       unsupported: 'Browser tidak mendukung WebRTC.',
     };
     viewerStatus.textContent = detail ?? labels[status];
@@ -677,7 +679,7 @@ function handleRtcStatus(status: WebRtcStatus, detail?: string): void {
       showToast(detail?.includes('Relay') || detail?.includes('P2P') ? detail : 'Tayangan host tersambung!', 'success');
     }
     if (changed && status === 'failed') {
-      showToast(detail ?? 'Gagal menembus jaringan — coba refresh atau periksa konfigurasi TURN', 'error');
+      showToast(detail ?? 'Gagal menembus jaringan (NAT ketat). Coba mode Link/URL Video.', 'error');
     }
     return;
   }
@@ -1627,8 +1629,17 @@ async function leaveRoom(): Promise<void> {
 /*                              Event Listeners                               */
 /* -------------------------------------------------------------------------- */
 
-createForm.addEventListener('submit', (event) => {
-  event.preventDefault();
+function openJoinPanel(open = true): void {
+  joinPanel.classList.toggle('hidden', !open);
+  joinHeroButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const chevron = document.getElementById('join-hero-chevron');
+  chevron?.classList.toggle('rotate-180', open);
+  if (open) {
+    window.setTimeout(() => roomCodeInput.focus(), 50);
+  }
+}
+
+createButton.addEventListener('click', () => {
   const displayName = readNickname();
   if (!displayName) return;
 
@@ -1643,6 +1654,11 @@ createForm.addEventListener('submit', (event) => {
       showToast('Gagal membuat room. Coba lagi.', 'error');
     })
     .finally(() => setButtonsDisabled(false));
+});
+
+joinHeroButton.addEventListener('click', () => {
+  const willOpen = joinPanel.classList.contains('hidden');
+  openJoinPanel(willOpen);
 });
 
 joinForm.addEventListener('submit', (event) => {
@@ -2042,6 +2058,7 @@ function bootstrap(): void {
       Send,
       ShieldCheck,
       Sparkles,
+      Ticket,
       Sun,
       Sunset,
       Trees,
@@ -2070,6 +2087,7 @@ function bootstrap(): void {
   if (roomFromUrl) {
     mainNavbar.classList.add('hidden');
     roomCodeInput.value = roomFromUrl;
+    openJoinPanel(true);
     if (nickname.length >= 2 && isFirebaseConfigured) {
       window.setTimeout(() => {
         void openRoom(roomFromUrl);

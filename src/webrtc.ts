@@ -17,7 +17,7 @@ import type {
   ViewerSignal,
 } from './firebase';
 import { createSessionId } from './utils';
-import { createRtcConfiguration } from './webrtcConfig';
+import { createFilmRtcConfiguration } from './webrtcConfig';
 
 export type WebRtcRole = 'host' | 'viewer';
 
@@ -321,14 +321,14 @@ export function createWebRtcSession(
       } else if (s === 'connected' || s === 'completed') {
         void reportConnectedMode(pc);
       } else if (s === 'failed') {
-        setStatus('failed', 'Gagal menembus jaringan — coba refresh atau periksa konfigurasi TURN');
+        setStatus('failed', 'Gagal menembus jaringan (NAT ketat). Coba mode Link/URL Video agar tetap lancar tanpa relay.');
       }
     };
   }
 
   function createHostPeer(): void {
     sessionId = createSessionId();
-    const pc = new RTCPeerConnection(createRtcConfiguration());
+    const pc = new RTCPeerConnection(createFilmRtcConfiguration());
     peer = pc;
 
     bindChannel(pc.createDataChannel('nobar-sync', { ordered: true }));
@@ -402,7 +402,7 @@ export function createWebRtcSession(
   /* ------------------------------ Viewer side ------------------------------ */
 
   function createViewerPeer(): void {
-    const pc = new RTCPeerConnection(createRtcConfiguration());
+    const pc = new RTCPeerConnection(createFilmRtcConfiguration());
     peer = pc;
 
     pc.ontrack = (event) => {
