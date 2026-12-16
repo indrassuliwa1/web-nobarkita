@@ -566,7 +566,7 @@
         </section>
 
         <!-- Room -->
-        <section id="room-view" data-room-theme="cozy" class="relative hidden min-h-screen flex-col transition-colors duration-500 lg:h-[100dvh] lg:min-h-0">
+        <section id="room-view" data-room-theme="cozy" class="relative hidden min-h-screen w-full flex-col transition-colors duration-500 lg:min-h-[100dvh]">
           <header id="room-topbar" class="room-topbar sticky top-0 z-30 h-16 border-b border-slate-200/60 bg-white/80 backdrop-blur-md transition-colors duration-500">
             <div class="mx-auto flex h-full max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6">
               <div class="flex min-w-0 items-center gap-2.5">
@@ -724,7 +724,7 @@
             </div>
 
             <!-- Sidebar: Video Call + Live Chat -->
-            <aside class="flex h-[72vh] min-h-0 flex-col gap-3 lg:h-auto lg:w-[360px] lg:shrink-0 xl:w-[380px]">
+            <aside class="flex h-[72vh] min-h-0 flex-col gap-3 lg:max-h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] lg:w-[360px] lg:shrink-0 xl:w-[380px]">
               <!-- Video Call panel -->
               <div id="oncam-panel" class="hidden shrink-0 overflow-hidden rounded-2xl border border-slate-200/70 bg-white/85 shadow-sm backdrop-blur-xl transition-colors duration-500">
                 <button id="oncam-header" type="button" class="flex w-full items-center justify-between gap-2 bg-slate-50/70 px-3.5 py-2.5 transition-colors duration-500" aria-label="Minimize / expand video call">
@@ -742,6 +742,12 @@
                     <div class="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900">
                       <video id="oncam-local" class="h-full w-full -scale-x-100 object-cover" muted playsinline autoplay></video>
                       <span class="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/60 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur-sm">Kamu</span>
+                      <div class="absolute bottom-1.5 right-1.5 left-14 flex items-center gap-1.5 rounded-md bg-slate-900/55 px-1.5 py-1 backdrop-blur-sm">
+                        <span class="text-[8px] font-semibold uppercase tracking-wide text-white/70">Mic</span>
+                        <div class="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/15">
+                          <div id="oncam-mic-level" class="h-full w-0 rounded-full bg-emerald-400 transition-[width] duration-75"></div>
+                        </div>
+                      </div>
                     </div>
                     <div class="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900">
                       <video id="oncam-remote" class="h-full w-full object-cover" playsinline autoplay></video>
@@ -781,7 +787,7 @@
                   <span id="chat-count" class="chat-count">0</span>
                 </div>
 
-                <div id="messages-list" class="chat-lines flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+                <div id="messages-list" class="chat-lines min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
                   <div id="chat-empty" class="flex h-full flex-col items-center justify-center gap-2 text-center">
                     <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-50 text-sky-400">
                       <i data-lucide="popcorn" class="h-5 w-5"></i>

@@ -382,7 +382,7 @@ function buildMessageElement(message: ChatMessage): HTMLElement {
 
   const meta = document.createElement('div');
   meta.className = 'chat-meta';
-  meta.textContent = `${message.sender} Â· ${formatClock(message.timestamp)}`;
+  meta.textContent = `${message.sender} • ${formatClock(message.timestamp)}`;
 
   const bubble = document.createElement('p');
   bubble.className = mine ? 'chat-bubble mine' : 'chat-bubble theirs';
@@ -495,11 +495,11 @@ function publishState(roomId: string): void {
 }
 
 function announcePlayback(roomId: string, isPlaying: boolean): void {
-  const verb = isPlaying ? 'memutar' : 'mem-pause';
-  const message = `${currentNickname()} ${verb} film pada ${formatTime(video.currentTime)}`;
-  void sendMessage(roomId, currentNickname(), message, 'system').catch((error: unknown) => {
-    console.error('[Chat] Gagal mengirim system event:', error);
-  });
+  void roomId;
+  const verb = isPlaying ? 'memutar' : 'menjeda';
+  const message = `${currentNickname()} ${verb} film`;
+  // Tampilkan sebagai status ringan (toast) agar riwayat chat tidak penuh log play/pause.
+  showToast(message, 'info');
 }
 
 function applyRemoteState(state: VideoState | null): void {
@@ -1030,14 +1030,92 @@ function setOncamStatus(status: OncamStatus, detail?: string): void {
   oncamHangupBtn.disabled = !active;
 }
 
-function attachOncamStream(video: HTMLVideoElement, stream: MediaStream): void {
-  video.srcObject = stream;
-  void video.play().catch(() => {
-    // Autoplay bisa diblokir; user bisa klik video jika perlu.
-  });
+let micMeterContext: AudioContext | null = null;
+let micMeterAnalyser: AnalyserNode | null = null;
+let micMeterSource: MediaStreamAudioSourceNode | null = null;
+let micMeterRaf = 0;
+
+function stopMicMeter(): void {
+  if (micMeterRaf) {
+    window.cancelAnimationFrame(micMeterRaf);
+    micMeterRaf = 0;
+  }
+  if (micMeterSource) {
+    try {
+      micMeterSource.disconnect();
+    } catch {
+      /* ignore */
+    }
+    micMeterSource = null;
+  }
+  micMeterAnalyser = null;
+  const bar = document.getElementById('oncam-mic-level') as HTMLElement | null;
+  if (bar) bar.style.width = '0%';
+}
+
+function startMicMeter(stream: MediaStream): void {
+  stopMicMeter();
+  const track = stream.getAudioTracks()[0];
+  if (!track) return;
+
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+
+  try {
+    micMeterContext = micMeterContext ?? new AudioCtx();
+    if (micMeterContext.state === 'suspended') void micMeterContext.resume();
+
+    micMeterSource = micMeterContext.createMediaStreamSource(new MediaStream([track]));
+    micMeterAnalyser = micMeterContext.createAnalyser();
+    micMeterAnalyser.fftSize = 256;
+    micMeterAnalyser.smoothingTimeConstant = 0.8;
+    micMeterSource.connect(micMeterAnalyser);
+
+    const data = new Uint8Array(micMeterAnalyser.frequencyBinCount);
+    const tick = (): void => {
+      if (!micMeterAnalyser) return;
+      micMeterAnalyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      const level = Math.min(100, Math.round(rms * 220));
+      const bar = document.getElementById('oncam-mic-level') as HTMLElement | null;
+      if (bar) bar.style.width = `${level}%`;
+      micMeterRaf = window.requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (error) {
+    console.warn('[Oncam] Mic meter gagal:', error);
+  }
+}
+
+function attachOncamStream(video: HTMLVideoElement, stream: MediaStream, muted: boolean): void {
+  video.muted = muted;
+  video.autoplay = true;
+  video.playsInline = true;
+  if (video.srcObject !== stream) {
+    video.srcObject = stream;
+  }
+  const play = (): void => {
+    void video.play().catch(() => {
+      // Autoplay bisa diblokir; user bisa klik video jika perlu.
+    });
+  };
+  play();
+  // Jika track audio/video datang belakangan, pastikan play dipicu ulang.
+  stream.onaddtrack = () => {
+    if (!muted) video.muted = false;
+    play();
+  };
 }
 
 function resetOncamUi(): void {
+  stopMicMeter();
   oncamLocalVideo.srcObject = null;
   oncamRemoteVideo.srcObject = null;
   // Query saat pakai: createIcons mengganti <i> dengan <svg>, jadi ref lama bisa usang.
@@ -1052,8 +1130,13 @@ function setupOncam(roomId: string, displayName: string): OncamSession {
   oncamSession = createOncamSession(roomId, userId, displayName, {
     onStatus: (status, detail) => setOncamStatus(status, detail),
     onError: (message) => showToast(message, 'error'),
-    onLocalStream: (stream) => attachOncamStream(oncamLocalVideo, stream),
-    onRemoteStream: (stream) => attachOncamStream(oncamRemoteVideo, stream),
+    onLocalStream: (stream) => {
+      attachOncamStream(oncamLocalVideo, stream, true);
+      startMicMeter(stream);
+    },
+    onRemoteStream: (stream) => {
+      attachOncamStream(oncamRemoteVideo, stream, false);
+    },
   });
   return oncamSession;
 }

@@ -156,10 +156,19 @@ export function createOncamSession(
     };
 
     pc.ontrack = (event) => {
-      const stream = event.streams[0] ?? new MediaStream([event.track]);
-      if (stream === remoteStream) return;
-      remoteStream = stream;
-      handlers.onRemoteStream?.(stream);
+      // Map track secara eksplisit ke stream remote VC (terpisah dari stream film).
+      const inbound = event.streams?.[0];
+      if (inbound) {
+        remoteStream = inbound;
+      } else {
+        if (!remoteStream) remoteStream = new MediaStream();
+        const exists = remoteStream.getTracks().some((track) => track.id === event.track.id);
+        if (!exists) remoteStream.addTrack(event.track);
+      }
+
+      if (remoteStream) {
+        handlers.onRemoteStream?.(remoteStream);
+      }
     };
 
     pc.onconnectionstatechange = () => {
