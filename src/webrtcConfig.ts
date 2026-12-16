@@ -3,7 +3,7 @@
  *
  * STUN publik Google dipakai untuk penemuan alamat publik. Jika env TURN
  * tersedia, server tersebut ditambahkan sebagai fallback untuk jaringan
- * dengan NAT ketat / symmetric NAT.
+ * dengan NAT ketat / symmetric NAT / CGNAT (termasuk data seluler).
  */
 const env = import.meta.env;
 
@@ -12,26 +12,57 @@ function optionalEnv(key: string): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
+let turnConfigLogged = false;
+
+export function isTurnConfigured(): boolean {
+  const username = optionalEnv('VITE_TURN_USERNAME');
+  const credential = optionalEnv('VITE_TURN_CREDENTIAL');
+  return Boolean(username && credential);
+}
+
+export function logWebRtcConfigOnce(): void {
+  if (turnConfigLogged) return;
+  turnConfigLogged = true;
+  console.log(`[WebRTC] TURN configured: ${isTurnConfigured()}`);
+}
+
 export function createRtcConfiguration(): RTCConfiguration {
+  const turnUrl = optionalEnv('VITE_TURN_URL');
+  const turnUrlTls = optionalEnv('VITE_TURN_URL_TLS');
+  const username = optionalEnv('VITE_TURN_USERNAME');
+  const credential = optionalEnv('VITE_TURN_CREDENTIAL');
+
   const iceServers: RTCIceServer[] = [
-    {
-      urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'],
-    },
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun.relay.metered.ca:80' },
   ];
 
-  // Opsional: isi variabel berikut di .env jika memakai TURN server sendiri.
-  // Contoh: VITE_TURN_URL=turn:turn.example.com:3478?transport=udp
-  const turnUrl = optionalEnv('VITE_TURN_URL');
-  if (turnUrl) {
+  if (username && credential) {
     iceServers.push({
-      urls: turnUrl,
-      username: optionalEnv('VITE_TURN_USERNAME') ?? '',
-      credential: optionalEnv('VITE_TURN_CREDENTIAL') ?? '',
+      urls: turnUrl || 'turn:global.relay.metered.ca:80',
+      username,
+      credential,
+    });
+    iceServers.push({
+      urls: 'turn:global.relay.metered.ca:80?transport=tcp',
+      username,
+      credential,
+    });
+    iceServers.push({
+      urls: 'turn:global.relay.metered.ca:443',
+      username,
+      credential,
+    });
+    iceServers.push({
+      urls: turnUrlTls || 'turns:global.relay.metered.ca:443?transport=tcp',
+      username,
+      credential,
     });
   }
 
   return {
     iceServers,
+    iceCandidatePoolSize: 10,
     bundlePolicy: 'balanced',
     rtcpMuxPolicy: 'require',
   };

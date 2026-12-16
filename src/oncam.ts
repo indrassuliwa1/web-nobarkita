@@ -210,11 +210,53 @@ export function createOncamSession(
     };
   }
 
+  async function reportConnectedMode(pc: RTCPeerConnection): Promise<void> {
+    try {
+      const stats = await pc.getStats();
+      let mode: 'P2P' | 'Relay' | null = null;
+      stats.forEach((report) => {
+        if (report.type !== 'candidate-pair') return;
+        const pair = report as RTCStats & {
+          state?: string;
+          nominated?: boolean;
+          selected?: boolean;
+          localCandidateId?: string;
+          remoteCandidateId?: string;
+        };
+        const selected = pair.nominated || pair.selected || pair.state === 'succeeded';
+        if (!selected) return;
+        const local = pair.localCandidateId ? (stats.get(pair.localCandidateId) as (RTCStats & { candidateType?: string }) | undefined) : undefined;
+        const remote = pair.remoteCandidateId ? (stats.get(pair.remoteCandidateId) as (RTCStats & { candidateType?: string }) | undefined) : undefined;
+        const relay = local?.candidateType === 'relay' || remote?.candidateType === 'relay';
+        mode = relay ? 'Relay' : 'P2P';
+      });
+      setStatus('connected', mode ? `Terhubung (${mode})` : 'Terhubung');
+      console.log('[WebRTC][Oncam] connected mode:', mode ?? 'unknown');
+    } catch {
+      setStatus('connected', 'Terhubung');
+    }
+  }
+
+  function bindIceConnectionState(pc: RTCPeerConnection): void {
+    pc.oniceconnectionstatechange = () => {
+      const s = pc.iceConnectionState;
+      console.log('[WebRTC][Oncam] iceConnectionState:', s);
+      if (s === 'checking') {
+        setStatus('connecting', 'Menghubungkan jaringan...');
+      } else if (s === 'connected' || s === 'completed') {
+        void reportConnectedMode(pc);
+      } else if (s === 'failed') {
+        setStatus('failed', 'Gagal menembus jaringan — coba refresh atau periksa konfigurasi TURN');
+      }
+    };
+  }
+
   function createPeer(): RTCPeerConnection {
     const pc = new RTCPeerConnection(createRtcConfiguration());
     peer = pc;
     addLocalTracks(pc);
     bindPeer(pc);
+    bindIceConnectionState(pc);
     return pc;
   }
 

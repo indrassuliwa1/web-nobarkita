@@ -98,6 +98,7 @@ import {
   type WebRtcSyncState,
 } from './webrtc';
 import { createOncamSession, type OncamSession, type OncamStatus } from './oncam';
+import { logWebRtcConfigOnce } from './webrtcConfig';
 
 /* -------------------------------------------------------------------------- */
 /*                                   Elemen                                   */
@@ -642,7 +643,7 @@ function configureRoleUi(role: WebRtcRole): void {
     readyDescription.textContent =
       'Kamu tidak perlu memilih file. Begitu host memuat film, tayangannya akan langsung muncul di sini.';
     readyButton.textContent = 'Klik untuk Menonton';
-    viewerStatus.textContent = 'Menunggu host memuat filmâ€¦';
+    viewerStatus.textContent = 'Menunggu host memuat film...';
     viewerCurrentTime.textContent = '00:00:00';
     viewerDuration.textContent = '00:00:00';
     viewerSeekInput.value = '0';
@@ -662,21 +663,21 @@ function handleRtcStatus(status: WebRtcStatus, detail?: string): void {
 
   if (activeRole === 'viewer') {
     const labels: Record<WebRtcStatus, string> = {
-      idle: 'Menyiapkan koneksiâ€¦',
-      waiting: 'Menunggu host memuat filmâ€¦',
-      connecting: 'Menghubungkan ke hostâ€¦',
-      connected: 'Live dari host',
-      reconnecting: 'Koneksi terputus, mencoba lagiâ€¦',
-      failed: 'Koneksi gagal. Minta host refresh halaman.',
+      idle: 'Menyiapkan koneksi...',
+      waiting: 'Menunggu host memuat film...',
+      connecting: 'Menghubungkan jaringan...',
+      connected: 'Terhubung',
+      reconnecting: 'Koneksi terputus, mencoba lagi...',
+      failed: 'Gagal menembus jaringan — coba refresh atau periksa konfigurasi TURN',
       unsupported: 'Browser tidak mendukung WebRTC.',
     };
-    viewerStatus.textContent = labels[status];
+    viewerStatus.textContent = detail ?? labels[status];
 
     if (changed && status === 'connected') {
-      showToast('Tayangan host tersambung!', 'success');
+      showToast(detail?.includes('Relay') || detail?.includes('P2P') ? detail : 'Tayangan host tersambung!', 'success');
     }
     if (changed && status === 'failed') {
-      showToast(detail ?? 'Koneksi ke host gagal.', 'error');
+      showToast(detail ?? 'Gagal menembus jaringan — coba refresh atau periksa konfigurasi TURN', 'error');
     }
     return;
   }
@@ -2009,6 +2010,7 @@ document.querySelector('[data-nav-home]')?.addEventListener('click', (e) => {
 /* -------------------------------------------------------------------------- */
 
 function bootstrap(): void {
+  logWebRtcConfigOnce();
   createIcons({
     icons: {
       Captions,
