@@ -1,4 +1,4 @@
-﻿import './style.css';
+import './style.css';
 import {
   Captions,
   ChevronDown,
@@ -82,6 +82,7 @@ import type {
 import { DEFAULT_DONATION } from './types';
 import {
   createSessionId,
+  debugLog,
   formatTime,
   getRoomFromUrl,
   normalizeRoomCode,
@@ -399,7 +400,7 @@ function buildMessageElement(message: ChatMessage): HTMLElement {
   const bubble = document.createElement('p');
   bubble.className = mine ? 'chat-bubble mine' : 'chat-bubble theirs';
 
-  // Hanya teks â€” tidak ada innerHTML agar aman dari injeksi.
+  // Hanya teks — tidak ada innerHTML agar aman dari injeksi.
   bubble.textContent = message.text;
 
   wrapper.append(meta, bubble);
@@ -478,7 +479,7 @@ function handleRoomMeta(meta: RoomMeta | null): void {
       void video.play().catch(() => showOverlay(readyOverlay));
     }
   } else {
-    // Pasangan beralih ke file lokal â€” biarkan sumber lokal kita apa adanya.
+    // Pasangan beralih ke file lokal — biarkan sumber lokal kita apa adanya.
     lastAppliedVideoUrl = null;
   }
 }
@@ -871,7 +872,7 @@ function describeMediaError(error: MediaError | null): string {
     case MediaError.MEDIA_ERR_DECODE:
       return 'Video rusak atau codec tidak didukung browser. Coba file MP4 (H.264/AAC).';
     case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
-      return 'Format video tidak didukung HP ini. MKV/HEVC sering gagal â€” gunakan MP4 H.264.';
+      return 'Format video tidak didukung HP ini. MKV/HEVC sering gagal — gunakan MP4 H.264.';
     default:
       return `Video gagal diputar (kode ${error.code}).`;
   }
@@ -1016,11 +1017,11 @@ function resetPlayer(): void {
 
 const ONCAM_STATUS_LABEL: Record<OncamStatus, string> = {
   idle: 'Belum mulai',
-  requesting: 'Menyiapkan kameraâ€¦',
+  requesting: 'Menyiapkan kamera…',
   waiting: 'Menunggu lawan bicara',
-  connecting: 'Menghubungkanâ€¦',
+  connecting: 'Menghubungkan…',
   connected: 'Terhubung',
-  reconnecting: 'Mencoba menghubungkanâ€¦',
+  reconnecting: 'Mencoba menghubungkan…',
   failed: 'Gagal terhubung',
 };
 
@@ -1153,7 +1154,7 @@ async function playRemoteOncamAudio(): Promise<void> {
   try {
     await oncamRemoteAudio.play();
     showOncamAudioUnlock(false);
-    console.log('[VC Audio] remote audio playing');
+    debugLog('[VC Audio] remote audio playing');
   } catch (error) {
     console.warn('[VC Audio] remote audio play blocked:', error);
     showOncamAudioUnlock(true);
@@ -1187,7 +1188,7 @@ function setupOncam(roomId: string, displayName: string): OncamSession {
       attachOncamStream(oncamRemoteVideo, stream, true);
     },
     onRemoteAudioTrack: (track, stream) => {
-      console.log('[VC Audio] remote audio track received', {
+      debugLog('[VC Audio] remote audio track received', {
         id: track.id,
         enabled: track.enabled,
         muted: track.muted,
@@ -1438,7 +1439,7 @@ async function startSession(
   activeRole = role;
   metaInitialized = false;
   partnerName = null;
-  presenceLabel.textContent = 'Menunggu pasanganâ€¦';
+  presenceLabel.textContent = 'Menunggu pasangan…';
   togglePresenceDot(false);
 
   configureRoleUi(role);
@@ -1565,7 +1566,7 @@ async function openRoom(rawCode: string, roleHint?: WebRtcRole): Promise<void> {
     showToast(
       role === 'host'
         ? `Room ${code} siap. Muat film dan bagikan link ke viewer.`
-        : `Bergabung sebagai viewer. Menunggu host memuat filmâ€¦`,
+        : `Bergabung sebagai viewer. Menunggu host memuat film…`,
       'success',
     );
   } catch (error) {

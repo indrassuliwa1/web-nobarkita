@@ -16,7 +16,7 @@ import type {
   SessionDescriptionPayload,
   ViewerSignal,
 } from './firebase';
-import { createSessionId } from './utils';
+import { createSessionId, debugLog } from './utils';
 import { createFilmRtcConfiguration } from './webrtcConfig';
 
 export type WebRtcRole = 'host' | 'viewer';
@@ -315,7 +315,7 @@ export function createWebRtcSession(
   function bindIceConnectionState(pc: RTCPeerConnection): void {
     pc.oniceconnectionstatechange = () => {
       const s = pc.iceConnectionState;
-      console.log('[WebRTC] iceConnectionState:', s);
+      debugLog('[WebRTC] iceConnectionState:', s);
       if (s === 'checking') {
         setStatus('connecting', 'Menghubungkan jaringan...');
       } else if (s === 'connected' || s === 'completed') {

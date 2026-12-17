@@ -43,14 +43,21 @@ npm run preview   # pratinjau hasil build
 
 ```text
 src/
-├── main.ts        # bootstrap, lobby/room, role host/viewer, kontrol pemutaran
-├── webrtc.ts      # RTCPeerConnection, signaling Firebase, DataChannel, captureStream
-├── animations.ts  # GSAP: entrance, transisi view, chat pop-in, toast, overlay
-├── firebase.ts    # inisialisasi + CRUD Realtime Database, presence, signaling
-├── types.ts       # interface VideoState, ChatMessage, RoomMeta, Presence
-├── utils.ts       # kode room, format waktu, konverter SRT → VTT
-├── style.css      # Tailwind v4 + tema font + scrollbar
-└── vite-env.d.ts  # tipe environment Firebase
+├── main.ts         # bootstrap, lobby/room, role host/viewer, kontrol pemutaran, chat, donasi
+├── admin.ts        # halaman admin (login Firebase Auth, pengaturan donasi & QR)
+├── oncam.ts        # video call 2 arah (kamera + mic) via WebRTC
+├── webrtc.ts       # RTCPeerConnection, signaling Firebase, DataChannel, captureStream
+├── webrtcConfig.ts # konfigurasi STUN/TURN & constraints media
+├── animations.ts   # GSAP: entrance, transisi view, chat pop-in, toast, overlay
+├── firebase.ts     # inisialisasi + CRUD Realtime Database, presence, signaling
+├── types.ts        # interface VideoState, ChatMessage, RoomMeta, Presence
+├── utils.ts        # kode room, format waktu, konverter SRT → VTT, debugLog
+├── style.css       # Tailwind v4 + tema font + scrollbar
+└── vite-env.d.ts   # tipe environment Firebase
+
+public/assets/images/   # gambar statis (dipanggil lewat /assets/images/...)
+docs/                   # PRD, catatan desain, dan gambar referensi desain
+database.rules.json     # aturan Firebase Realtime Database
 ```
 
 ### Alur WebRTC

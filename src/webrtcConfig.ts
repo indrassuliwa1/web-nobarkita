@@ -5,6 +5,8 @@
  * tersedia, server tersebut ditambahkan sebagai fallback untuk jaringan
  * dengan NAT ketat / symmetric NAT / CGNAT (termasuk data seluler).
  */
+import { debugLog } from './utils';
+
 const env = import.meta.env;
 
 function optionalEnv(key: string): string | undefined {
@@ -23,7 +25,7 @@ export function isTurnConfigured(): boolean {
 export function logWebRtcConfigOnce(): void {
   if (turnConfigLogged) return;
   turnConfigLogged = true;
-  console.log(`[WebRTC] TURN configured: ${isTurnConfigured()}`);
+  debugLog(`[WebRTC] TURN configured: ${isTurnConfigured()}`);
 }
 
 function getStunIceServers(): RTCIceServer[] {

@@ -1,3 +1,8 @@
+/** console.log yang hanya aktif saat development (`npm run dev`), senyap di build produksi. */
+export function debugLog(...args: unknown[]): void {
+  if (import.meta.env.DEV) console.log(...args);
+}
+
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /** Kode room 6 karakter, tanpa huruf/angka yang mudah tertukar (O/0, I/1). */

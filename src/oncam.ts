@@ -12,7 +12,7 @@ import {
   type OncamPeer,
 } from './firebase';
 import { createOncamRtcConfiguration, getOncamConstraints } from './webrtcConfig';
-import { createSessionId } from './utils';
+import { createSessionId, debugLog } from './utils';
 
 /* -------------------------------------------------------------------------- */
 /*                                   Types                                    */
@@ -171,7 +171,7 @@ export function createOncamSession(
       }
 
       const track = event.track;
-      console.log('[VC Audio] ontrack', {
+      debugLog('[VC Audio] ontrack', {
         kind: track.kind,
         id: track.id,
         enabled: track.enabled,
@@ -231,7 +231,7 @@ export function createOncamSession(
         mode = relay ? 'Relay' : 'P2P';
       });
       setStatus('connected', mode ? `Terhubung (${mode})` : 'Terhubung');
-      console.log('[WebRTC][Oncam] connected mode:', mode ?? 'unknown');
+      debugLog('[WebRTC][Oncam] connected mode:', mode ?? 'unknown');
     } catch {
       setStatus('connected', 'Terhubung');
     }
@@ -240,7 +240,7 @@ export function createOncamSession(
   function bindIceConnectionState(pc: RTCPeerConnection): void {
     pc.oniceconnectionstatechange = () => {
       const s = pc.iceConnectionState;
-      console.log('[WebRTC][Oncam] iceConnectionState:', s);
+      debugLog('[WebRTC][Oncam] iceConnectionState:', s);
       if (s === 'checking') {
         setStatus('connecting', 'Menghubungkan jaringan...');
       } else if (s === 'connected' || s === 'completed') {
@@ -486,7 +486,7 @@ export function createOncamSession(
     try {
       localStream = await navigator.mediaDevices.getUserMedia(getOncamConstraints());
       const audioTrack = localStream.getAudioTracks()[0] ?? null;
-      console.log('[VC Audio] local mic acquired', {
+      debugLog('[VC Audio] local mic acquired', {
         label: audioTrack?.label ?? '(none)',
         enabled: audioTrack?.enabled ?? null,
         readyState: audioTrack?.readyState ?? null,
@@ -528,7 +528,7 @@ export function createOncamSession(
       track.enabled = micEnabled;
     }
     const activeTrack = localStream?.getAudioTracks()[0] ?? null;
-    console.log('[VC Audio] toggleMic', {
+    debugLog('[VC Audio] toggleMic', {
       micEnabled,
       trackLabel: activeTrack?.label ?? '(none)',
       trackEnabled: activeTrack?.enabled ?? null,
@@ -584,7 +584,7 @@ export function createOncamSession(
         void tuneSenderBitrates(peer);
       }
 
-      console.log('[VC Audio] replaceMic', {
+      debugLog('[VC Audio] replaceMic', {
         deviceId,
         label: newTrack.label,
         enabled: newTrack.enabled,
