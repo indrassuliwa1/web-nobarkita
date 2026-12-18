@@ -363,6 +363,7 @@ export interface OncamParticipant {
   userId: string;
   name: string;
   joinedAt: number;
+  micMuted?: boolean;
 }
 
 function oncamPath(roomId: string, ...segments: string[]): string {

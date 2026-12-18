@@ -153,7 +153,7 @@ const TOAST_DOT: Record<ToastVariant, string> = {
   error: 'toast-dot-error',
 };
 
-/** Notifikasi mengambang di pojok atas. */
+/** Notifikasi mengambang di pojok kanan bawah. */
 export function showToast(message: string, variant: ToastVariant = 'info'): void {
   const root = document.getElementById('toast-root');
   if (!root) return;
@@ -178,7 +178,7 @@ export function showToast(message: string, variant: ToastVariant = 'info'): void
 
   const removeToast = (): void => {
     gsap.to(toast, {
-      y: -10,
+      y: 14,
       opacity: 0,
       duration: 0.22,
       ease: 'power2.in',
@@ -189,7 +189,7 @@ export function showToast(message: string, variant: ToastVariant = 'info'): void
   if (!prefersReducedMotion()) {
     gsap.fromTo(
       toast,
-      { y: -14, opacity: 0, scale: 0.97 },
+      { y: 14, opacity: 0, scale: 0.97 },
       { y: 0, opacity: 1, scale: 1, duration: 0.35, ease: 'power3.out' },
     );
   }

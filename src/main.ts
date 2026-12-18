@@ -30,6 +30,7 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Ticket,
   Sun,
   Sunset,
   Trees,
@@ -47,7 +48,6 @@ import {
   pulseElement,
   showOverlay,
   showToast,
-  transitionToLobby,
   transitionToRoom,
 } from './animations';
 import {
@@ -61,6 +61,7 @@ import {
   removeEffect,
   roomExists,
   sendMessage,
+  setOncamParticipant,
   subscribeEffects,
   subscribeMessages,
   subscribePresence,
@@ -111,6 +112,7 @@ function getElement<T extends HTMLElement>(id: string): T {
 const lobbyView = getElement<HTMLElement>('lobby-view');
 const roomView = getElement<HTMLElement>('room-view');
 const configWarning = getElement<HTMLElement>('config-warning');
+const navJoinCode = getElement<HTMLButtonElement>('nav-join-code');
 
 /* -------------------------------------------------------------------------- */
 /*                              Room Theme Mode                               */
@@ -156,13 +158,23 @@ function initRoomTheme(): void {
   });
 }
 
-const createForm = getElement<HTMLFormElement>('create-form');
 const nicknameInput = getElement<HTMLInputElement>('nickname-input');
+const nicknameError = getElement<HTMLElement>('nickname-error');
 const createButton = getElement<HTMLButtonElement>('create-button');
 
+const joinHeroButton = getElement<HTMLButtonElement>('join-hero-button');
+const joinPanel = getElement<HTMLElement>('join-panel');
 const joinForm = getElement<HTMLFormElement>('join-form');
 const roomCodeInput = getElement<HTMLInputElement>('room-code-input');
 const joinButton = getElement<HTMLButtonElement>('join-button');
+const joinNicknameInput = getElement<HTMLInputElement>('join-nickname-input');
+const joinNicknameError = getElement<HTMLElement>('join-nickname-error');
+
+const createModal = getElement<HTMLElement>('create-modal');
+const createModalClose = getElement<HTMLButtonElement>('create-modal-close');
+const createSubmit = getElement<HTMLButtonElement>('create-submit');
+const joinModal = getElement<HTMLElement>('join-modal');
+const joinModalClose = getElement<HTMLButtonElement>('join-modal-close');
 
 const roomCodeButton = getElement<HTMLButtonElement>('room-code-button');
 const roomCodeLabel = getElement<HTMLElement>('room-code-label');
@@ -184,6 +196,9 @@ const readyOverlay = getElement<HTMLElement>('ready-overlay');
 const readyButton = getElement<HTMLButtonElement>('ready-button');
 const readyTitle = getElement<HTMLElement>('ready-title');
 const readyDescription = getElement<HTMLElement>('ready-description');
+const readyQuick = getElement<HTMLElement>('ready-quick');
+const readyPickFile = getElement<HTMLButtonElement>('ready-pick-file');
+const readyLinkButton = getElement<HTMLButtonElement>('ready-link');
 const videoError = getElement<HTMLElement>('video-error');
 const videoErrorText = getElement<HTMLElement>('video-error-text');
 
@@ -201,7 +216,7 @@ const landingView = getElement<HTMLElement>('landing-view');
 const appView = getElement<HTMLElement>('app-view');
 const mainNavbar = getElement<HTMLElement>('main-navbar');
 
-const donationDownload = getElement<HTMLButtonElement>('donation-download');
+const donationDownload = document.querySelector<HTMLButtonElement>('#donation-download');
 
 const videoFileInput = getElement<HTMLInputElement>('video-file-input');
 const subtitleInput = getElement<HTMLInputElement>('subtitle-input');
@@ -222,9 +237,16 @@ const oncamDot = getElement<HTMLElement>('oncam-dot');
 const oncamChevronDown = getElement<HTMLElement>('oncam-chevron-down');
 const oncamChevronUp = getElement<HTMLElement>('oncam-chevron-up');
 const oncamLocalVideo = getElement<HTMLVideoElement>('oncam-local');
+const oncamLocalLabel = getElement<HTMLElement>('oncam-local-label');
 const oncamRemoteVideo = getElement<HTMLVideoElement>('oncam-remote');
+const oncamRemoteLabel = getElement<HTMLElement>('oncam-remote-label');
+const oncamRemoteAudio = getElement<HTMLAudioElement>('oncam-remote-audio');
+const oncamAudioUnlock = getElement<HTMLButtonElement>('oncam-audio-unlock');
 const oncamStartBtn = getElement<HTMLButtonElement>('oncam-start-btn');
 const oncamMicBtn = getElement<HTMLButtonElement>('oncam-mic-btn');
+const oncamMicDeviceBtn = getElement<HTMLButtonElement>('oncam-mic-device-btn');
+const oncamMicDeviceMenu = getElement<HTMLElement>('oncam-mic-device-menu');
+const oncamMicSelect = getElement<HTMLSelectElement>('oncam-mic-select');
 const oncamCamBtn = getElement<HTMLButtonElement>('oncam-cam-btn');
 const oncamHangupBtn = getElement<HTMLButtonElement>('oncam-hangup-btn');
 
@@ -324,20 +346,28 @@ function updateUrl(roomId: string | null): void {
 
 function setButtonsDisabled(disabled: boolean): void {
   createButton.disabled = disabled;
+  createSubmit.disabled = disabled;
   joinButton.disabled = disabled;
 }
 
-function readNickname(): string {
-  const value = nicknameInput.value.trim().replace(/\s+/g, ' ').slice(0, 24);
+function readNickname(
+  input: HTMLInputElement = nicknameInput,
+  errorEl: HTMLElement = nicknameError,
+): string {
+  const value = input.value.trim().replace(/\s+/g, ' ').slice(0, 24);
   if (value.length < 2) {
-    showToast('Nama minimal 2 karakter, ya.', 'error');
-    nicknameInput.focus();
+    errorEl.classList.remove('hidden');
+    errorEl.textContent = value.length === 0 ? 'Nama panggilan wajib diisi dulu.' : 'Nama panggilan minimal 2 karakter.';
+    input.focus();
     return '';
   }
 
+  errorEl.classList.add('hidden');
   nickname = value;
   localStorage.setItem(NICKNAME_KEY, value);
   nicknameInput.value = value;
+  joinNicknameInput.value = value;
+  updateOncamNameLabels();
   return value;
 }
 
@@ -382,7 +412,7 @@ function buildMessageElement(message: ChatMessage): HTMLElement {
 
   const meta = document.createElement('div');
   meta.className = 'chat-meta';
-  meta.textContent = `${message.sender} Â· ${formatClock(message.timestamp)}`;
+  meta.textContent = `${message.sender} • ${formatClock(message.timestamp)}`;
 
   const bubble = document.createElement('p');
   bubble.className = mine ? 'chat-bubble mine' : 'chat-bubble theirs';
@@ -429,13 +459,15 @@ function clearChat(): void {
 
 function renderPresence(presence: Record<string, Presence>): void {
   const onlinePartner = Object.entries(presence).find(
-    ([id, entry]) => id !== userId && entry.online,
+    ([id, person]) => id !== userId && person.online,
   );
-  partnerName = onlinePartner ? onlinePartner[1].name : null;
+  const partnerName = onlinePartner?.[1].name?.trim() || '';
 
+  remoteDisplayName = partnerName;
   togglePresenceDot(Boolean(partnerName));
-  presenceLabel.textContent = partnerName ? `${partnerName} online` : 'Menunggu pasanganâ€¦';
+  presenceLabel.textContent = partnerName ? `${partnerName} online` : 'Menunggu pasangan...';
   pulseElement(presenceIndicator);
+  updateOncamNameLabels();
 }
 
 function handleRoomMeta(meta: RoomMeta | null): void {
@@ -495,11 +527,11 @@ function publishState(roomId: string): void {
 }
 
 function announcePlayback(roomId: string, isPlaying: boolean): void {
-  const verb = isPlaying ? 'memutar' : 'mem-pause';
-  const message = `${currentNickname()} ${verb} film pada ${formatTime(video.currentTime)}`;
-  void sendMessage(roomId, currentNickname(), message, 'system').catch((error: unknown) => {
-    console.error('[Chat] Gagal mengirim system event:', error);
-  });
+  void roomId;
+  const verb = isPlaying ? 'memutar' : 'menjeda';
+  const message = `${currentNickname()} ${verb} film`;
+  // Tampilkan sebagai status ringan (toast) agar riwayat chat tidak penuh log play/pause.
+  showToast(message, 'info');
 }
 
 function applyRemoteState(state: VideoState | null): void {
@@ -623,6 +655,9 @@ function configureRoleUi(role: WebRtcRole): void {
   hostNote.classList.add('hidden');
   hostNote.classList.toggle('lg:flex', isHost);
 
+  // Opsi cepat di layar kosong hanya untuk host (pilih file / tempel link).
+  readyQuick.classList.toggle('hidden', !isHost);
+
   video.controls = isHost;
   video.muted = false;
 
@@ -630,13 +665,13 @@ function configureRoleUi(role: WebRtcRole): void {
     readyTitle.textContent = 'Siap Nonton?';
     readyDescription.textContent =
       'Klik tombol di bawah untuk mengaktifkan audio & video, lalu muat file film yang akan di-stream ke viewer.';
-    readyButton.textContent = 'Klik untuk Sinkronisasi';
+    readyButton.textContent = 'Mulai & Muat Film';
   } else {
     readyTitle.textContent = 'Menunggu tayangan host';
     readyDescription.textContent =
       'Kamu tidak perlu memilih file. Begitu host memuat film, tayangannya akan langsung muncul di sini.';
     readyButton.textContent = 'Klik untuk Menonton';
-    viewerStatus.textContent = 'Menunggu host memuat filmâ€¦';
+    viewerStatus.textContent = 'Menunggu host memuat film...';
     viewerCurrentTime.textContent = '00:00:00';
     viewerDuration.textContent = '00:00:00';
     viewerSeekInput.value = '0';
@@ -656,21 +691,21 @@ function handleRtcStatus(status: WebRtcStatus, detail?: string): void {
 
   if (activeRole === 'viewer') {
     const labels: Record<WebRtcStatus, string> = {
-      idle: 'Menyiapkan koneksiâ€¦',
-      waiting: 'Menunggu host memuat filmâ€¦',
-      connecting: 'Menghubungkan ke hostâ€¦',
-      connected: 'Live dari host',
-      reconnecting: 'Koneksi terputus, mencoba lagiâ€¦',
-      failed: 'Koneksi gagal. Minta host refresh halaman.',
+      idle: 'Menyiapkan koneksi...',
+      waiting: 'Menunggu host memuat film...',
+      connecting: 'Menghubungkan jaringan...',
+      connected: 'Terhubung',
+      reconnecting: 'Koneksi terputus, mencoba lagi...',
+      failed: 'Gagal menembus jaringan (NAT ketat). Coba mode Link/URL Video.',
       unsupported: 'Browser tidak mendukung WebRTC.',
     };
-    viewerStatus.textContent = labels[status];
+    viewerStatus.textContent = detail ?? labels[status];
 
     if (changed && status === 'connected') {
-      showToast('Tayangan host tersambung!', 'success');
+      showToast(detail?.includes('Relay') || detail?.includes('P2P') ? detail : 'Tayangan host tersambung!', 'success');
     }
     if (changed && status === 'failed') {
-      showToast(detail ?? 'Koneksi ke host gagal.', 'error');
+      showToast(detail ?? 'Gagal menembus jaringan (NAT ketat). Coba mode Link/URL Video.', 'error');
     }
     return;
   }
@@ -1026,20 +1061,132 @@ function setOncamStatus(status: OncamStatus, detail?: string): void {
   const active = status !== 'idle' && status !== 'failed';
   oncamStartBtn.disabled = active;
   oncamMicBtn.disabled = !active;
+  oncamMicDeviceBtn.disabled = !active;
   oncamCamBtn.disabled = !active;
   oncamHangupBtn.disabled = !active;
+  if (!active) oncamMicDeviceMenu.classList.add('hidden');
 }
 
-function attachOncamStream(video: HTMLVideoElement, stream: MediaStream): void {
-  video.srcObject = stream;
-  void video.play().catch(() => {
-    // Autoplay bisa diblokir; user bisa klik video jika perlu.
-  });
+let micMeterContext: AudioContext | null = null;
+let micMeterAnalyser: AnalyserNode | null = null;
+let micMeterSource: MediaStreamAudioSourceNode | null = null;
+let micMeterRaf = 0;
+
+function stopMicMeter(): void {
+  if (micMeterRaf) {
+    window.cancelAnimationFrame(micMeterRaf);
+    micMeterRaf = 0;
+  }
+  if (micMeterSource) {
+    try {
+      micMeterSource.disconnect();
+    } catch {
+      /* ignore */
+    }
+    micMeterSource = null;
+  }
+  micMeterAnalyser = null;
+  const bar = document.getElementById('oncam-mic-level') as HTMLElement | null;
+  if (bar) bar.style.width = '0%';
+}
+
+function startMicMeter(stream: MediaStream): void {
+  stopMicMeter();
+  const track = stream.getAudioTracks()[0];
+  if (!track) return;
+
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return;
+
+  try {
+    micMeterContext = micMeterContext ?? new AudioCtx();
+    if (micMeterContext.state === 'suspended') void micMeterContext.resume();
+
+    micMeterSource = micMeterContext.createMediaStreamSource(new MediaStream([track]));
+    micMeterAnalyser = micMeterContext.createAnalyser();
+    micMeterAnalyser.fftSize = 256;
+    micMeterAnalyser.smoothingTimeConstant = 0.8;
+    micMeterSource.connect(micMeterAnalyser);
+
+    const data = new Uint8Array(micMeterAnalyser.frequencyBinCount);
+    const tick = (): void => {
+      if (!micMeterAnalyser) return;
+      micMeterAnalyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      const level = Math.min(100, Math.round(rms * 220));
+      const bar = document.getElementById('oncam-mic-level') as HTMLElement | null;
+      if (bar) bar.style.width = `${level}%`;
+      micMeterRaf = window.requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (error) {
+    console.warn('[Oncam] Mic meter gagal:', error);
+  }
+}
+
+function attachOncamStream(video: HTMLVideoElement, stream: MediaStream, muted: boolean): void {
+  video.muted = muted;
+  video.autoplay = true;
+  video.playsInline = true;
+  if (video.srcObject !== stream) {
+    video.srcObject = stream;
+  }
+  const play = (): void => {
+    void video.play().catch(() => {
+      // Autoplay bisa diblokir; user bisa klik video jika perlu.
+    });
+  };
+  play();
+  // Jika track audio/video datang belakangan, pastikan play dipicu ulang.
+  stream.onaddtrack = () => {
+    if (!muted) video.muted = false;
+    play();
+  };
+}
+
+let remoteDisplayName = '';
+
+function updateOncamNameLabels(): void {
+  const localName = currentNickname().trim() || 'Kamu';
+  oncamLocalLabel.textContent = localName;
+  oncamLocalLabel.title = localName;
+
+  const remoteName = remoteDisplayName.trim() || 'Menunggu...';
+  oncamRemoteLabel.textContent = remoteName;
+  oncamRemoteLabel.title = remoteName;
+}
+
+function showOncamAudioUnlock(show: boolean): void {
+  oncamAudioUnlock.classList.toggle('hidden', !show);
+  oncamAudioUnlock.classList.toggle('flex', show);
+}
+
+async function playRemoteOncamAudio(): Promise<void> {
+  oncamRemoteAudio.muted = false;
+  oncamRemoteAudio.volume = 1;
+  try {
+    await oncamRemoteAudio.play();
+    showOncamAudioUnlock(false);
+    console.log('[VC Audio] remote audio playing');
+  } catch (error) {
+    console.warn('[VC Audio] remote audio play blocked:', error);
+    showOncamAudioUnlock(true);
+  }
 }
 
 function resetOncamUi(): void {
+  stopMicMeter();
   oncamLocalVideo.srcObject = null;
   oncamRemoteVideo.srcObject = null;
+  oncamRemoteAudio.srcObject = null;
+  showOncamAudioUnlock(false);
   // Query saat pakai: createIcons mengganti <i> dengan <svg>, jadi ref lama bisa usang.
   document.getElementById('oncam-mic-on')?.classList.remove('hidden');
   document.getElementById('oncam-mic-off')?.classList.add('hidden');
@@ -1049,11 +1196,45 @@ function resetOncamUi(): void {
 }
 
 function setupOncam(roomId: string, displayName: string): OncamSession {
-  oncamSession = createOncamSession(roomId, userId, displayName, {
+  oncamSession = createOncamSession(roomId, displayName, {
     onStatus: (status, detail) => setOncamStatus(status, detail),
     onError: (message) => showToast(message, 'error'),
-    onLocalStream: (stream) => attachOncamStream(oncamLocalVideo, stream),
-    onRemoteStream: (stream) => attachOncamStream(oncamRemoteVideo, stream),
+    onLocalStream: (stream) => {
+      attachOncamStream(oncamLocalVideo, stream, true);
+      startMicMeter(stream);
+    },
+    onRemoteVideoTrack: (track) => {
+      track.attach(oncamRemoteVideo);
+      oncamRemoteVideo.muted = false;
+      void oncamRemoteVideo.play().catch(() => {
+        // Autoplay bisa diblokir; user bisa klik video jika perlu.
+      });
+    },
+    onRemoteAudioTrack: (track) => {
+      console.log('[VC Audio] remote audio track received', {
+        id: track.mediaStreamTrack.id,
+        enabled: track.mediaStreamTrack.enabled,
+        muted: track.isMuted,
+        readyState: track.mediaStreamTrack.readyState,
+      });
+      // Pasang audio remote ke elemen <audio> terpisah (lebih andal daripada hanya <video>).
+      oncamRemoteAudio.muted = false;
+      oncamRemoteAudio.volume = 1;
+      oncamRemoteAudio.autoplay = true;
+      oncamRemoteAudio.setAttribute('playsinline', '');
+      const stream = new MediaStream([track.mediaStreamTrack]);
+      if (oncamRemoteAudio.srcObject !== stream) {
+        oncamRemoteAudio.srcObject = stream;
+      }
+      void playRemoteOncamAudio();
+    },
+    onRemoteTrackCleared: (kind) => {
+      if (kind === 'video') {
+        oncamRemoteVideo.srcObject = null;
+      } else {
+        oncamRemoteAudio.srcObject = null;
+      }
+    },
   });
   return oncamSession;
 }
@@ -1257,22 +1438,23 @@ function resetEffects(): void {
 /* -------------------------------------------------------------------------- */
 
 function showLanding(): void {
-  mainNavbar.classList.remove('hidden');
+  mainNavbar.classList.add('hidden');
   landingView.classList.remove('hidden');
   appView.classList.add('hidden');
+  roomView.classList.add('hidden');
   document.documentElement.scrollTop = 0;
 }
 
 function showApp(view: 'lobby' | 'room' = 'lobby'): void {
-  mainNavbar.classList.add('hidden');
-  landingView.classList.add('hidden');
-  appView.classList.remove('hidden');
-  if (view === 'lobby') {
-    lobbyView.classList.remove('hidden');
-    roomView.classList.add('hidden');
-  } else {
+  if (view === 'room') {
+    mainNavbar.classList.add('hidden');
+    landingView.classList.add('hidden');
+    appView.classList.remove('hidden');
     lobbyView.classList.add('hidden');
     roomView.classList.remove('hidden');
+  } else {
+    showLanding();
+    openJoinModal();
   }
   document.documentElement.scrollTop = 0;
 }
@@ -1405,8 +1587,9 @@ async function openRoom(rawCode: string, roleHint?: WebRtcRole): Promise<void> {
     roomCodeLabel.textContent = code;
     roomCodeInput.value = code;
     updateUrl(code);
+    closeModals();
 
-    showApp('lobby');
+    showApp('room');
     // Animasi tidak boleh menahan inisialisasi sesi (tab background bisa throttle rAF).
     void transitionToRoom(lobbyView, roomView).catch((error: unknown) => {
       console.error('[Room] Transisi gagal:', error);
@@ -1426,10 +1609,7 @@ async function openRoom(rawCode: string, roleHint?: WebRtcRole): Promise<void> {
     updateUrl(null);
     showToast('Gagal masuk room. Periksa koneksi dan konfigurasi Firebase.', 'error');
 
-    if (!roomView.classList.contains('hidden')) {
-      roomView.classList.add('hidden');
-      lobbyView.classList.remove('hidden');
-    }
+    showLanding();
   } finally {
     roomOpening = false;
     setButtonsDisabled(false);
@@ -1490,15 +1670,49 @@ async function leaveRoom(): Promise<void> {
   updateUrl(null);
   roomCodeInput.value = '';
 
-  await transitionToLobby(roomView, lobbyView);
+  showLanding();
 }
 
 /* -------------------------------------------------------------------------- */
 /*                              Event Listeners                               */
 /* -------------------------------------------------------------------------- */
 
-createForm.addEventListener('submit', (event) => {
-  event.preventDefault();
+function openCreateModal(): void {
+  joinModal.classList.add('hidden');
+  joinModal.classList.remove('flex');
+  createModal.classList.remove('hidden');
+  createModal.classList.add('flex');
+  document.documentElement.classList.add('overflow-hidden');
+  window.setTimeout(() => nicknameInput.focus(), 50);
+}
+
+function openJoinModal(): void {
+  createModal.classList.add('hidden');
+  createModal.classList.remove('flex');
+  joinPanel.classList.remove('hidden');
+  joinModal.classList.remove('hidden');
+  joinModal.classList.add('flex');
+  document.documentElement.classList.add('overflow-hidden');
+  window.setTimeout(() => {
+    if (roomCodeInput.value) {
+      roomCodeInput.focus();
+    } else {
+      joinNicknameInput.focus();
+    }
+  }, 50);
+}
+
+function closeModals(): void {
+  createModal.classList.add('hidden');
+  createModal.classList.remove('flex');
+  joinModal.classList.add('hidden');
+  joinModal.classList.remove('flex');
+  document.documentElement.classList.remove('overflow-hidden');
+}
+
+createButton.addEventListener('click', () => openCreateModal());
+
+createSubmit.addEventListener('click', () => {
   const displayName = readNickname();
   if (!displayName) return;
 
@@ -1515,14 +1729,52 @@ createForm.addEventListener('submit', (event) => {
     .finally(() => setButtonsDisabled(false));
 });
 
+joinHeroButton.addEventListener('click', () => openJoinModal());
+
+navJoinCode.addEventListener('click', () => openJoinModal());
+
+createModalClose.addEventListener('click', () => closeModals());
+joinModalClose.addEventListener('click', () => closeModals());
+createModal.addEventListener('click', (event) => {
+  if (event.target === createModal) closeModals();
+});
+joinModal.addEventListener('click', (event) => {
+  if (event.target === joinModal) closeModals();
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeModals();
+});
+
+const footerScrollTop = document.getElementById('footer-scroll-top');
+const footerCreateRoom = document.getElementById('footer-create-room');
+footerScrollTop?.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+footerCreateRoom?.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.setTimeout(() => openCreateModal(), 250);
+});
+
 joinForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (!readNickname()) return;
+  if (!readNickname(joinNicknameInput, joinNicknameError)) return;
   void openRoom(roomCodeInput.value);
 });
 
 roomCodeInput.addEventListener('input', () => {
   roomCodeInput.value = normalizeRoomCode(roomCodeInput.value);
+});
+
+nicknameInput.addEventListener('input', () => {
+  if (nicknameInput.value.trim().length >= 2) {
+    nicknameError.classList.add('hidden');
+  }
+});
+
+joinNicknameInput.addEventListener('input', () => {
+  if (joinNicknameInput.value.trim().length >= 2) {
+    joinNicknameError.classList.add('hidden');
+  }
 });
 
 roomCodeButton.addEventListener('click', () => {
@@ -1563,6 +1815,12 @@ readyButton.addEventListener('click', () => {
     return;
   }
 
+  // Host belum memuat film: overlay tetap terbuka agar opsi cepat tetap terlihat.
+  if (activeRole !== 'viewer' && !video.src) {
+    showToast('Muat file video atau tempel direct link dulu, ya.', 'info');
+    return;
+  }
+
   hasInteracted = true;
   void hideOverlay(readyOverlay);
 
@@ -1576,15 +1834,20 @@ readyButton.addEventListener('click', () => {
     return;
   }
 
-  if (!video.src) {
-    showToast('Muat file video atau tempel direct link dulu, ya.', 'info');
-    return;
-  }
-
   void video.play().catch(() => {
     showOverlay(readyOverlay);
     showToast('Browser memblokir autoplay. Klik lagi untuk memulai.', 'error');
   });
+});
+
+// Opsi cepat di layar kosong (host): pilih file lokal atau tempel link video.
+readyPickFile.addEventListener('click', () => {
+  videoFileInput.click();
+});
+
+readyLinkButton.addEventListener('click', () => {
+  urlInput.focus();
+  urlInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
 video.addEventListener('error', () => {
@@ -1735,22 +1998,86 @@ document.addEventListener('fullscreenchange', () => {
 });
 
 // Oncam handlers
+async function refreshMicDevices(): Promise<void> {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const inputs = devices.filter((d) => d.kind === 'audioinput');
+    const current = oncamMicSelect.value;
+    oncamMicSelect.innerHTML = '';
+
+    const def = document.createElement('option');
+    def.value = '';
+    def.textContent = 'Mikrofon default';
+    oncamMicSelect.append(def);
+
+    inputs.forEach((d, idx) => {
+      const opt = document.createElement('option');
+      opt.value = d.deviceId;
+      opt.textContent = d.label || `Mikrofon ${idx + 1}`;
+      oncamMicSelect.append(opt);
+    });
+
+    if (current && inputs.some((d) => d.deviceId === current)) {
+      oncamMicSelect.value = current;
+    }
+  } catch (error) {
+    console.warn('[VC Audio] enumerateDevices gagal:', error);
+  }
+}
+
 oncamStartBtn.addEventListener('click', () => {
-  void beginOncam();
+  void (async () => {
+    await beginOncam();
+    await refreshMicDevices();
+  })();
 });
 
 oncamMicBtn.addEventListener('click', () => {
-  const enabled = oncamSession?.toggleMic();
-  if (enabled === undefined) return;
-  document.getElementById('oncam-mic-on')?.classList.toggle('hidden', !enabled);
-  document.getElementById('oncam-mic-off')?.classList.toggle('hidden', enabled);
+  void (async () => {
+    if (!oncamSession) return;
+    const enabled = await oncamSession.toggleMic();
+    document.getElementById('oncam-mic-on')?.classList.toggle('hidden', !enabled);
+    document.getElementById('oncam-mic-off')?.classList.toggle('hidden', enabled);
+    if (activeRoomId) {
+      void setOncamParticipant(activeRoomId, {
+        userId,
+        name: currentNickname(),
+        joinedAt: Date.now(),
+        micMuted: !enabled,
+      }).catch((error: unknown) => console.warn('[VC Audio] sync mute gagal:', error));
+    }
+  })();
+});
+
+oncamMicDeviceBtn.addEventListener('click', () => {
+  oncamMicDeviceMenu.classList.toggle('hidden');
+});
+
+oncamMicSelect.addEventListener('change', () => {
+  const deviceId = oncamMicSelect.value;
+  if (!deviceId || !oncamSession) return;
+  void (async () => {
+    const label = await oncamSession.replaceMic(deviceId);
+    if (label) {
+      showToast(`Mikrofon: ${label}`, 'success');
+      await refreshMicDevices();
+      oncamMicSelect.value = deviceId;
+    }
+  })();
+});
+
+oncamAudioUnlock.addEventListener('click', () => {
+  void playRemoteOncamAudio();
 });
 
 oncamCamBtn.addEventListener('click', () => {
-  const enabled = oncamSession?.toggleCamera();
-  if (enabled === undefined) return;
-  document.getElementById('oncam-cam-on')?.classList.toggle('hidden', !enabled);
-  document.getElementById('oncam-cam-off')?.classList.toggle('hidden', enabled);
+  void (async () => {
+    if (!oncamSession) return;
+    const enabled = await oncamSession.toggleCamera();
+    document.getElementById('oncam-cam-on')?.classList.toggle('hidden', !enabled);
+    document.getElementById('oncam-cam-off')?.classList.toggle('hidden', enabled);
+  })();
 });
 
 oncamHangupBtn.addEventListener('click', () => {
@@ -1758,6 +2085,7 @@ oncamHangupBtn.addEventListener('click', () => {
     await oncamSession?.hangup();
     oncamSession = null;
     resetOncamUi();
+    oncamMicDeviceMenu.classList.add('hidden');
     showToast('Video call diakhiri.', 'info');
   })();
 });
@@ -1768,8 +2096,8 @@ oncamHeader.addEventListener('click', () => {
   oncamChevronUp.classList.toggle('hidden', !collapsed);
 });
 
-// Download QR donasi
-donationDownload.addEventListener('click', () => {
+// Download QR donasi (opsional, elemen bisa tidak ada setelah redesign)
+donationDownload?.addEventListener('click', () => {
   const source = donationSettings.qrImageUrl;
   if (!source) {
     showToast('Gambar QR belum tersedia.', 'info');
@@ -1803,7 +2131,7 @@ donationDownload.addEventListener('click', () => {
 // Navbar handlers
 document.querySelectorAll('[data-nav-start]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    showApp('lobby');
+    showLanding();
     document.documentElement.scrollTop = 0;
   });
 });
@@ -1819,6 +2147,11 @@ document.querySelector('[data-nav-home]')?.addEventListener('click', (e) => {
 /* -------------------------------------------------------------------------- */
 
 function bootstrap(): void {
+  const ticketTime = document.getElementById('ticket-time');
+  if (ticketTime) {
+    const now = new Date();
+    ticketTime.textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false });
+  }
   createIcons({
     icons: {
       Captions,
@@ -1850,6 +2183,7 @@ function bootstrap(): void {
       Send,
       ShieldCheck,
       Sparkles,
+      Ticket,
       Sun,
       Sunset,
       Trees,
@@ -1865,7 +2199,9 @@ function bootstrap(): void {
   initRoomTheme();
 
   nicknameInput.value = nickname;
-  animateLobbyEntrance(lobbyView);
+  joinNicknameInput.value = nickname;
+  updateOncamNameLabels();
+  animateLobbyEntrance(landingView);
 
   if (!isFirebaseConfigured) {
     configWarning.classList.remove('hidden');
@@ -1878,6 +2214,7 @@ function bootstrap(): void {
   if (roomFromUrl) {
     mainNavbar.classList.add('hidden');
     roomCodeInput.value = roomFromUrl;
+    openJoinModal();
     if (nickname.length >= 2 && isFirebaseConfigured) {
       window.setTimeout(() => {
         void openRoom(roomFromUrl);

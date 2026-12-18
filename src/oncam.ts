@@ -1,18 +1,12 @@
 import {
-  clearOncamSignaling,
-  getOncamOffer,
-  publishOncamDescription,
-  pushOncamCandidate,
-  setOncamParticipant,
-  subscribeOncamCandidates,
-  subscribeOncamDescription,
-  subscribeOncamParticipants,
-  type OncamCandidatePayload,
-  type OncamDescriptionPayload,
-  type OncamPeer,
-} from './firebase';
-import { createRtcConfiguration, getOncamConstraints } from './webrtcConfig';
-import { createSessionId } from './utils';
+  Room,
+  RoomEvent,
+  Track,
+  type AudioCaptureOptions,
+  type RemoteAudioTrack,
+  type RemoteVideoTrack,
+  type VideoCaptureOptions,
+} from 'livekit-client';
 
 /* -------------------------------------------------------------------------- */
 /*                                   Types                                    */
@@ -30,21 +24,38 @@ export type OncamStatus =
 export interface OncamHandlers {
   onStatus?: (status: OncamStatus, detail?: string) => void;
   onError?: (message: string) => void;
+  /** Stream lokal (kamera + mic) untuk preview dan indikator MIC. */
   onLocalStream?: (stream: MediaStream) => void;
-  onRemoteStream?: (stream: MediaStream) => void;
+  onRemoteVideoTrack?: (track: RemoteVideoTrack) => void;
+  onRemoteAudioTrack?: (track: RemoteAudioTrack) => void;
+  onRemoteTrackCleared?: (kind: 'video' | 'audio') => void;
+  onRemoteName?: (name: string) => void;
 }
 
 export interface OncamSession {
   start: () => Promise<void>;
-  toggleMic: () => boolean;
-  toggleCamera: () => boolean;
+  toggleMic: () => Promise<boolean>;
+  toggleCamera: () => Promise<boolean>;
+  replaceMic: (deviceId: string) => Promise<string | null>;
   hangup: () => Promise<void>;
   isActive: () => boolean;
+  isMicEnabled: () => boolean;
 }
 
 /* -------------------------------------------------------------------------- */
-/*                              Error messaging                               */
+/*                            Capture & error config                          */
 /* -------------------------------------------------------------------------- */
+
+/** Resolusi hemat bandwidth untuk kotak PiP video call. */
+const VIDEO_CAPTURE_OPTIONS: VideoCaptureOptions = {
+  resolution: { width: 420, height: 315, frameRate: 18 },
+};
+
+const AUDIO_CAPTURE_OPTIONS: AudioCaptureOptions = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
 
 function describeMediaError(error: unknown): string {
   const name = error instanceof DOMException ? error.name : '';
@@ -67,36 +78,27 @@ function describeMediaError(error: unknown): string {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Composable-style controller untuk video call 1-on-1.
- * Setara dengan custom hook di React, tetapi dibuat sebagai factory function
- * karena proyek ini memakai vanilla TypeScript.
+ * Controller video call 1-on-1 berbasis LiveKit Cloud.
+ * Signaling, ICE, dan relay sepenuhnya ditangani LiveKit (tidak ada TURN manual).
  */
 export function createOncamSession(
   roomId: string,
-  userId: string,
   name: string,
   handlers: OncamHandlers,
 ): OncamSession {
-  let peer: RTCPeerConnection | null = null;
-  let localStream: MediaStream | null = null;
-  let remoteStream: MediaStream | null = null;
+  const room = new Room({
+    adaptiveStream: true,
+    dynacast: true,
+    videoCaptureDefaults: VIDEO_CAPTURE_OPTIONS,
+    audioCaptureDefaults: AUDIO_CAPTURE_OPTIONS,
+  });
 
-  let sessionId = createSessionId();
-  let role: OncamPeer | null = null;
   let status: OncamStatus = 'idle';
   let started = false;
   let destroyed = false;
-  let applyingDescription = false;
-  let remoteDescriptionSet = false;
-  let sawPartner = false;
-
+  let eventsBound = false;
   let micEnabled = true;
   let cameraEnabled = true;
-
-  let pendingOffer: OncamDescriptionPayload | null = null;
-  const pendingCandidates: Array<{ sessionId: string; candidate: RTCIceCandidateInit }> = [];
-  const seenCandidateKeys = new Set<string>();
-  const unsubs: Array<() => void> = [];
 
   function setStatus(next: OncamStatus, detail?: string): void {
     if (status === next && !detail) return;
@@ -104,278 +106,116 @@ export function createOncamSession(
     handlers.onStatus?.(next, detail);
   }
 
-  function stopLocalStream(): void {
-    if (!localStream) return;
-    for (const track of localStream.getTracks()) {
-      try {
-        track.stop();
-      } catch (error) {
-        console.warn('[Oncam] Gagal menghentikan track:', error);
-      }
-    }
-    localStream = null;
-  }
+  /* ------------------------------- Token API ------------------------------- */
 
-  function teardownPeer(): void {
-    if (peer) {
-      peer.onicecandidate = null;
-      peer.ontrack = null;
-      peer.onconnectionstatechange = null;
-      peer.close();
-      peer = null;
-    }
-    remoteStream = null;
-    remoteDescriptionSet = false;
-    applyingDescription = false;
-    pendingOffer = null;
-    pendingCandidates.length = 0;
-  }
-
-  function addLocalTracks(pc: RTCPeerConnection): void {
-    if (!localStream) return;
-    for (const track of localStream.getTracks()) {
-      pc.addTrack(track, localStream);
-    }
-  }
-
-  function bindPeer(pc: RTCPeerConnection): void {
-    pc.onicecandidate = (event) => {
-      if (!event.candidate) return;
-      void pushOncamCandidate(
-        roomId,
-        role ?? 'caller',
-        {
-          candidate: event.candidate.candidate,
-          sdpMid: event.candidate.sdpMid,
-          sdpMLineIndex: event.candidate.sdpMLineIndex,
-          usernameFragment: event.candidate.usernameFragment,
-        },
-        userId,
-        sessionId,
-      ).catch((error: unknown) => console.error('[Oncam] Gagal kirim ICE:', error));
-    };
-
-    pc.ontrack = (event) => {
-      const stream = event.streams[0] ?? new MediaStream([event.track]);
-      if (stream === remoteStream) return;
-      remoteStream = stream;
-      handlers.onRemoteStream?.(stream);
-    };
-
-    pc.onconnectionstatechange = () => {
-      switch (pc.connectionState) {
-        case 'connected':
-          setStatus('connected');
-          break;
-        case 'connecting':
-          setStatus('connecting');
-          break;
-        case 'disconnected':
-          setStatus('reconnecting');
-          break;
-        case 'failed':
-          setStatus('failed', 'Koneksi video call gagal. Coba mulai lagi.');
-          break;
-        case 'closed':
-          break;
-        default:
-          break;
-      }
-    };
-  }
-
-  function createPeer(): RTCPeerConnection {
-    const pc = new RTCPeerConnection(createRtcConfiguration());
-    peer = pc;
-    addLocalTracks(pc);
-    bindPeer(pc);
-    return pc;
-  }
-
-  async function flushCandidates(): Promise<void> {
-    if (!peer || !remoteDescriptionSet) return;
-
-    for (const item of pendingCandidates) {
-      if (item.sessionId !== sessionId) continue;
-      try {
-        await peer.addIceCandidate(item.candidate);
-      } catch (error) {
-        console.warn('[Oncam] ICE candidate dilewati:', error);
-      }
-    }
-    pendingCandidates.length = 0;
-  }
-
-  function handleCandidateRecord(record: Record<string, OncamCandidatePayload>): void {
-    for (const [key, payload] of Object.entries(record)) {
-      if (payload.from === userId || seenCandidateKeys.has(key)) continue;
-      seenCandidateKeys.add(key);
-
-      const candidate: RTCIceCandidateInit = {
-        candidate: payload.candidate,
-        sdpMid: payload.sdpMid,
-        sdpMLineIndex: payload.sdpMLineIndex,
-        usernameFragment: payload.usernameFragment,
-      };
-
-      if (!remoteDescriptionSet || payload.sessionId !== sessionId) {
-        pendingCandidates.push({ sessionId: payload.sessionId, candidate });
-        continue;
-      }
-
-      void peer?.addIceCandidate(candidate).catch((error: unknown) => {
-        console.warn('[Oncam] Gagal menambah ICE candidate:', error);
-      });
-    }
-  }
-
-  async function publishDescription(
-    type: 'offer' | 'answer',
-    sdp: string,
-  ): Promise<void> {
-    await publishOncamDescription(roomId, {
-      type,
-      sdp,
-      from: userId,
-      sessionId,
-      createdAt: Date.now(),
+  async function fetchToken(): Promise<{ token: string; url: string }> {
+    const params = new URLSearchParams({ room: roomId, name });
+    const response = await fetch(`/api/livekit-token?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
     });
+
+    const payload = (await response.json().catch(() => null)) as
+      | { token?: unknown; url?: unknown; error?: unknown }
+      | null;
+
+    if (!response.ok) {
+      const detail = typeof payload?.error === 'string' ? payload.error : `HTTP ${response.status}`;
+      throw new Error(`Gagal mengambil token video call: ${detail}`);
+    }
+
+    if (typeof payload?.token !== 'string' || typeof payload?.url !== 'string') {
+      throw new Error(
+        'Endpoint /api/livekit-token tidak tersedia. Jalankan lewat Vercel (atau `vercel dev`) agar video call berfungsi.',
+      );
+    }
+
+    return { token: payload.token, url: payload.url };
   }
 
-  /* --------------------------------- Caller -------------------------------- */
+  /* ----------------------------- Local media ------------------------------ */
 
-  async function call(): Promise<void> {
-    role = 'caller';
-    const pc = createPeer();
-
-    try {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      if (!pc.localDescription) return;
-
-      await publishDescription('offer', pc.localDescription.sdp);
-      setStatus('waiting');
-    } catch (error) {
-      console.error('[Oncam] Gagal membuat offer:', error);
-      setStatus('failed', 'Gagal membuat penawaran video call.');
-      handlers.onError?.('Gagal memulai panggilan. Coba lagi.');
+  function publishLocalStream(): void {
+    const tracks: MediaStreamTrack[] = [];
+    for (const source of [Track.Source.Camera, Track.Source.Microphone]) {
+      const mediaTrack = room.localParticipant.getTrackPublication(source)?.track?.mediaStreamTrack;
+      if (mediaTrack) tracks.push(mediaTrack);
+    }
+    if (tracks.length > 0) {
+      handlers.onLocalStream?.(new MediaStream(tracks));
     }
   }
 
-  /* --------------------------------- Callee -------------------------------- */
+  /* ------------------------------- Remote media --------------------------- */
 
-  async function answer(offer: OncamDescriptionPayload): Promise<void> {
-    if (destroyed) return;
-
-    if (applyingDescription) {
-      pendingOffer = offer;
-      return;
-    }
-
-    applyingDescription = true;
-    try {
-      sessionId = offer.sessionId;
-      role = 'callee';
-
-      const pc = peer ?? createPeer();
-      await pc.setRemoteDescription({ type: 'offer', sdp: offer.sdp });
-      remoteDescriptionSet = true;
-      await flushCandidates();
-
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      if (!pc.localDescription) return;
-
-      await publishDescription('answer', pc.localDescription.sdp);
-      setStatus('connecting');
-    } catch (error) {
-      console.error('[Oncam] Gagal menjawab offer:', error);
-      setStatus('failed', 'Penawaran video call tidak valid.');
-      handlers.onError?.('Gagal bergabung ke panggilan. Coba lagi.');
-    } finally {
-      applyingDescription = false;
-      if (pendingOffer) {
-        const next = pendingOffer;
-        pendingOffer = null;
-        void answer(next);
+  function clearRemoteTracks(): void {
+    for (const participant of room.remoteParticipants.values()) {
+      for (const publication of participant.trackPublications.values()) {
+        publication.track?.detach();
       }
     }
+    handlers.onRemoteTrackCleared?.('video');
+    handlers.onRemoteTrackCleared?.('audio');
   }
 
-  /* ------------------------------ Subscriptions ----------------------------- */
+  function syncStatusWithParticipants(): void {
+    if (destroyed) return;
+    if (room.remoteParticipants.size > 0) {
+      setStatus('connected');
+    } else {
+      setStatus('waiting', 'Menunggu lawan bicara bergabung…');
+    }
+  }
 
-  function subscribeSignaling(): void {
-    // Jawaban untuk caller.
-    unsubs.push(
-      subscribeOncamDescription(roomId, 'answer', (payload) => {
-        if (!payload || payload.from === userId || role !== 'caller') return;
-        if (payload.sessionId !== sessionId || !peer) return;
-        if (peer.signalingState !== 'have-local-offer') return;
+  /* -------------------------------- Events -------------------------------- */
 
-        void (async () => {
-          try {
-            await peer!.setRemoteDescription({ type: 'answer', sdp: payload.sdp });
-            remoteDescriptionSet = true;
-            await flushCandidates();
-            setStatus('connecting');
-          } catch (error) {
-            console.error('[Oncam] Gagal menerapkan answer:', error);
-            setStatus('failed', 'Jawaban panggilan tidak valid.');
-          }
-        })();
-      }),
-    );
+  function bindRoomEvents(): void {
+    if (eventsBound) return;
+    eventsBound = true;
 
-    // Offer masuk (juga dipakai untuk glare / dua orang start bersamaan).
-    unsubs.push(
-      subscribeOncamDescription(roomId, 'offer', (payload) => {
-        if (!payload || payload.from === userId) return;
-        if (payload.sessionId === sessionId) return;
-
-        void (async () => {
-          // Glare: dua offer aktif. userId lebih kecil yang mengalah (jadi callee).
-          if (role === 'caller' && peer) {
-            const ourOffer = await getOncamOffer(roomId).catch(() => null);
-            if (ourOffer?.from === userId) {
-              if (userId > payload.from) return;
-              teardownPeer();
-              seenCandidateKeys.clear();
-            }
-          }
-          await answer(payload);
-        })();
-      }),
-    );
-
-    // ICE dari kedua pool; filter by from & sessionId.
-    unsubs.push(
-      subscribeOncamCandidates(roomId, 'caller', handleCandidateRecord),
-      subscribeOncamCandidates(roomId, 'callee', handleCandidateRecord),
-    );
-
-    // Deteksi lawan bicara keluar / hangup.
-    unsubs.push(
-      subscribeOncamParticipants(roomId, (participants) => {
-        const partner = Object.values(participants).find(
-          (participant) => participant.userId !== userId,
-        );
-
-        if (partner) {
-          sawPartner = true;
-          return;
-        }
-
-        if (sawPartner && !destroyed) {
-          sawPartner = false;
-          teardownPeer();
-          stopLocalStream();
-          // Tandai sesi selesai agar tombol "Mulai VC" bisa membuat sesi baru.
-          destroyed = true;
-          started = false;
+    room
+      .on(RoomEvent.Connected, () => {
+        syncStatusWithParticipants();
+      })
+      .on(RoomEvent.Reconnecting, () => {
+        setStatus('reconnecting');
+      })
+      .on(RoomEvent.Reconnected, () => {
+        syncStatusWithParticipants();
+      })
+      .on(RoomEvent.Disconnected, () => {
+        clearRemoteTracks();
+        if (destroyed) return;
+        // Putus tak terduga: izinkan "Mulai VC" membuat sesi baru.
+        started = false;
+        setStatus('idle', 'Video call terputus.');
+      })
+      .on(RoomEvent.ParticipantConnected, (participant) => {
+        if (participant.name) handlers.onRemoteName?.(participant.name);
+        syncStatusWithParticipants();
+      })
+      .on(RoomEvent.ParticipantDisconnected, () => {
+        clearRemoteTracks();
+        if (room.remoteParticipants.size > 0) {
+          setStatus('connected');
+        } else {
           setStatus('waiting', 'Lawan bicara keluar dari panggilan.');
         }
-      }),
-    );
+      })
+      .on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+        if (participant.name) handlers.onRemoteName?.(participant.name);
+        if (track.kind === Track.Kind.Video) {
+          handlers.onRemoteVideoTrack?.(track as RemoteVideoTrack);
+        } else if (track.kind === Track.Kind.Audio) {
+          handlers.onRemoteAudioTrack?.(track as RemoteAudioTrack);
+        }
+      })
+      .on(RoomEvent.TrackUnsubscribed, (track) => {
+        track.detach();
+        handlers.onRemoteTrackCleared?.(track.kind === Track.Kind.Video ? 'video' : 'audio');
+      })
+      .on(RoomEvent.LocalTrackPublished, () => {
+        publishLocalStream();
+      });
   }
 
   /* --------------------------------- Public -------------------------------- */
@@ -392,52 +232,91 @@ export function createOncamSession(
       return;
     }
 
+    let connection: { token: string; url: string };
     try {
-      localStream = await navigator.mediaDevices.getUserMedia(getOncamConstraints());
+      connection = await fetchToken();
     } catch (error) {
       started = false;
+      setStatus('failed', 'Token video call tidak tersedia.');
+      handlers.onError?.(error instanceof Error ? error.message : 'Gagal mengambil token video call.');
+      return;
+    }
+
+    if (destroyed) return;
+    bindRoomEvents();
+
+    try {
+      await room.connect(connection.url, connection.token, { autoSubscribe: true });
+    } catch (error) {
+      console.error('[Oncam] Gagal connect ke LiveKit:', error);
+      started = false;
+      setStatus('failed', 'Gagal terhubung ke server video call.');
+      handlers.onError?.('Gagal terhubung ke video call. Periksa koneksi lalu coba lagi.');
+      return;
+    }
+
+    if (destroyed) {
+      await room.disconnect().catch(() => undefined);
+      return;
+    }
+
+    try {
+      await room.localParticipant.setMicrophoneEnabled(true);
+      micEnabled = true;
+      await room.localParticipant.setCameraEnabled(true);
+      cameraEnabled = true;
+      publishLocalStream();
+    } catch (error) {
       setStatus('failed');
       handlers.onError?.(describeMediaError(error));
       return;
     }
 
-    if (destroyed) {
-      stopLocalStream();
-      return;
-    }
-
-    handlers.onLocalStream?.(localStream);
-    subscribeSignaling();
-
-    try {
-      await setOncamParticipant(roomId, { userId, name, joinedAt: Date.now() });
-    } catch (error) {
-      console.error('[Oncam] Gagal mendaftarkan peserta:', error);
-    }
-
-    // Sudah ada offer menunggu → gabung sebagai callee; jika tidak, buat offer baru.
-    const existingOffer = await getOncamOffer(roomId).catch(() => null);
-    if (existingOffer && existingOffer.from !== userId && existingOffer.type === 'offer') {
-      await answer(existingOffer);
-    } else {
-      await call();
-    }
+    syncStatusWithParticipants();
   }
 
-  function toggleMic(): boolean {
-    micEnabled = !micEnabled;
-    for (const track of localStream?.getAudioTracks() ?? []) {
-      track.enabled = micEnabled;
+  async function toggleMic(): Promise<boolean> {
+    const next = !micEnabled;
+    try {
+      await room.localParticipant.setMicrophoneEnabled(next);
+      micEnabled = next;
+      console.log('[VC Audio] toggleMic', { micEnabled });
+    } catch (error) {
+      handlers.onError?.(describeMediaError(error));
     }
+    publishLocalStream();
     return micEnabled;
   }
 
-  function toggleCamera(): boolean {
-    cameraEnabled = !cameraEnabled;
-    for (const track of localStream?.getVideoTracks() ?? []) {
-      track.enabled = cameraEnabled;
+  async function toggleCamera(): Promise<boolean> {
+    const next = !cameraEnabled;
+    try {
+      await room.localParticipant.setCameraEnabled(next);
+      cameraEnabled = next;
+    } catch (error) {
+      handlers.onError?.(describeMediaError(error));
     }
+    publishLocalStream();
     return cameraEnabled;
+  }
+
+  async function replaceMic(deviceId: string): Promise<string | null> {
+    try {
+      const switched = await room.switchActiveDevice('audioinput', deviceId);
+      if (!switched) return null;
+
+      const label =
+        room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track?.mediaStreamTrack
+          .label ?? '';
+
+      console.log('[VC Audio] replaceMic', { deviceId, label });
+      publishLocalStream();
+      return label || null;
+    } catch (error) {
+      console.error('[VC Audio] replaceMic gagal:', error);
+      handlers.onError?.('Gagal mengganti mikrofon. Coba pilih perangkat lain.');
+      return null;
+    }
   }
 
   async function hangup(): Promise<void> {
@@ -445,31 +324,30 @@ export function createOncamSession(
     destroyed = true;
     started = false;
 
-    for (const unsubscribe of unsubs) {
-      try {
-        unsubscribe();
-      } catch (error) {
-        console.error('[Oncam] Gagal unsubscribe:', error);
-      }
+    try {
+      await room.localParticipant.setMicrophoneEnabled(false);
+      await room.localParticipant.setCameraEnabled(false);
+    } catch (error) {
+      console.warn('[Oncam] Gagal mematikan track lokal:', error);
     }
-    unsubs.length = 0;
-
-    teardownPeer();
-    stopLocalStream();
-    setStatus('idle');
 
     try {
-      await clearOncamSignaling(roomId);
+      await room.disconnect();
     } catch (error) {
-      console.error('[Oncam] Gagal membersihkan signaling:', error);
+      console.error('[Oncam] Gagal memutus koneksi LiveKit:', error);
     }
+
+    clearRemoteTracks();
+    setStatus('idle');
   }
 
   return {
     start,
     toggleMic,
     toggleCamera,
+    replaceMic,
     hangup,
     isActive: () => started && !destroyed,
+    isMicEnabled: () => micEnabled,
   };
 }
