@@ -1,4 +1,5 @@
 import {
+  ConnectionState,
   Room,
   RoomEvent,
   Track,
@@ -29,6 +30,10 @@ export interface OncamHandlers {
   onRemoteVideoTrack?: (track: RemoteVideoTrack) => void;
   onRemoteAudioTrack?: (track: RemoteAudioTrack) => void;
   onRemoteTrackCleared?: (kind: 'video' | 'audio') => void;
+  /** Track layar host (film) — sumbernya Track.Source.ScreenShare. */
+  onRemoteScreenVideoTrack?: (track: RemoteVideoTrack) => void;
+  onRemoteScreenAudioTrack?: (track: RemoteAudioTrack) => void;
+  onRemoteScreenTrackCleared?: (kind: 'video' | 'audio') => void;
   onRemoteName?: (name: string) => void;
 }
 
@@ -37,6 +42,9 @@ export interface OncamSession {
   toggleMic: () => Promise<boolean>;
   toggleCamera: () => Promise<boolean>;
   replaceMic: (deviceId: string) => Promise<string | null>;
+  /** Terbitkan stream layar host (film captureStream) ke room yang sama. */
+  publishScreenStream: (stream: MediaStream) => Promise<void>;
+  unpublishScreenStream: () => Promise<void>;
   hangup: () => Promise<void>;
   isActive: () => boolean;
   isMicEnabled: () => boolean;
@@ -99,6 +107,8 @@ export function createOncamSession(
   let eventsBound = false;
   let micEnabled = true;
   let cameraEnabled = true;
+  /** Stream film host yang menunggu room terhubung sebelum diterbitkan. */
+  let pendingScreenStream: MediaStream | null = null;
 
   function setStatus(next: OncamStatus, detail?: string): void {
     if (status === next && !detail) return;
@@ -155,6 +165,8 @@ export function createOncamSession(
     }
     handlers.onRemoteTrackCleared?.('video');
     handlers.onRemoteTrackCleared?.('audio');
+    handlers.onRemoteScreenTrackCleared?.('video');
+    handlers.onRemoteScreenTrackCleared?.('audio');
   }
 
   function syncStatusWithParticipants(): void {
@@ -201,17 +213,30 @@ export function createOncamSession(
           setStatus('waiting', 'Lawan bicara keluar dari panggilan.');
         }
       })
-      .on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
+      .on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
         if (participant.name) handlers.onRemoteName?.(participant.name);
+        const isScreen = publication.source === Track.Source.ScreenShare;
         if (track.kind === Track.Kind.Video) {
-          handlers.onRemoteVideoTrack?.(track as RemoteVideoTrack);
+          if (isScreen) {
+            handlers.onRemoteScreenVideoTrack?.(track as RemoteVideoTrack);
+          } else {
+            handlers.onRemoteVideoTrack?.(track as RemoteVideoTrack);
+          }
         } else if (track.kind === Track.Kind.Audio) {
-          handlers.onRemoteAudioTrack?.(track as RemoteAudioTrack);
+          if (isScreen) {
+            handlers.onRemoteScreenAudioTrack?.(track as RemoteAudioTrack);
+          } else {
+            handlers.onRemoteAudioTrack?.(track as RemoteAudioTrack);
+          }
         }
       })
-      .on(RoomEvent.TrackUnsubscribed, (track) => {
+      .on(RoomEvent.TrackUnsubscribed, (track, publication) => {
         track.detach();
-        handlers.onRemoteTrackCleared?.(track.kind === Track.Kind.Video ? 'video' : 'audio');
+        if (publication.source === Track.Source.ScreenShare) {
+          handlers.onRemoteScreenTrackCleared?.(track.kind === Track.Kind.Video ? 'video' : 'audio');
+        } else {
+          handlers.onRemoteTrackCleared?.(track.kind === Track.Kind.Video ? 'video' : 'audio');
+        }
       })
       .on(RoomEvent.LocalTrackPublished, () => {
         publishLocalStream();
@@ -266,6 +291,11 @@ export function createOncamSession(
       await room.localParticipant.setCameraEnabled(true);
       cameraEnabled = true;
       publishLocalStream();
+      if (pendingScreenStream) {
+        const pending = pendingScreenStream;
+        pendingScreenStream = null;
+        await publishScreenStream(pending);
+      }
     } catch (error) {
       setStatus('failed');
       handlers.onError?.(describeMediaError(error));
@@ -319,10 +349,66 @@ export function createOncamSession(
     }
   }
 
+  /* ---------------------------- Screen (film) ----------------------------- */
+
+  async function publishScreenStream(stream: MediaStream): Promise<void> {
+    if (destroyed) return;
+    if (room.state !== ConnectionState.Connected) {
+      // Room belum join (VC belum dimulai): terbitkan begitu start() selesai.
+      pendingScreenStream = stream;
+      return;
+    }
+
+    for (const track of stream.getTracks()) {
+      if (track.readyState === 'ended') continue;
+      const alreadyPublished = room.localParticipant
+        .getTrackPublications()
+        .some(
+          (publication) =>
+            publication.source === Track.Source.ScreenShare &&
+            publication.track?.mediaStreamTrack === track,
+        );
+      if (alreadyPublished) continue;
+
+      try {
+        if (track.kind === 'video') {
+          (track as MediaStreamTrack & { contentHint: string }).contentHint = 'detail';
+          await room.localParticipant.publishTrack(track, {
+            source: Track.Source.ScreenShare,
+            name: 'film',
+            simulcast: false,
+            degradationPreference: 'balanced',
+            videoEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
+          });
+        } else {
+          await room.localParticipant.publishTrack(track, {
+            source: Track.Source.ScreenShare,
+            name: 'film-audio',
+          });
+        }
+      } catch (error) {
+        console.error('[Oncam] Gagal menerbitkan track film:', error);
+        handlers.onError?.('Gagal menerbitkan tayangan film ke video call.');
+      }
+    }
+  }
+
+  async function unpublishScreenStream(): Promise<void> {
+    pendingScreenStream = null;
+    for (const publication of room.localParticipant.getTrackPublications()) {
+      if (publication.source !== Track.Source.ScreenShare) continue;
+      const mediaTrack = publication.track?.mediaStreamTrack;
+      if (!mediaTrack) continue;
+      // stopOnUnpublish=false: track adalah milik captureStream main.ts.
+      await room.localParticipant.unpublishTrack(mediaTrack, false).catch(() => undefined);
+    }
+  }
+
   async function hangup(): Promise<void> {
     if (destroyed) return;
     destroyed = true;
     started = false;
+    pendingScreenStream = null;
 
     try {
       await room.localParticipant.setMicrophoneEnabled(false);
@@ -346,6 +432,8 @@ export function createOncamSession(
     toggleMic,
     toggleCamera,
     replaceMic,
+    publishScreenStream,
+    unpublishScreenStream,
     hangup,
     isActive: () => started && !destroyed,
     isMicEnabled: () => micEnabled,

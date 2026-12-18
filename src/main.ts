@@ -98,6 +98,7 @@ import {
   type WebRtcSyncState,
 } from './webrtc';
 import { createOncamSession, type OncamSession, type OncamStatus } from './oncam';
+import type { RemoteAudioTrack, RemoteVideoTrack } from 'livekit-client';
 
 /* -------------------------------------------------------------------------- */
 /*                                   Elemen                                   */
@@ -295,6 +296,10 @@ let activeRole: WebRtcRole | null = null;
 let rtcSession: WebRtcSession | null = null;
 let remoteStream: MediaStream | null = null;
 let hostCaptureStream: MediaStream | null = null;
+/** Track film dari LiveKit (screen share). Diprioritaskan atas P2P manual. */
+let livekitFilmVideoTrack: RemoteVideoTrack | null = null;
+let livekitFilmAudioTrack: RemoteAudioTrack | null = null;
+let livekitScreenActive = false;
 let viewerSync: WebRtcSyncState | null = null;
 let viewerSyncAt = 0;
 let viewerSeeking = false;
@@ -720,8 +725,16 @@ function handleRtcStatus(status: WebRtcStatus, detail?: string): void {
 
 function attachRemoteStream(stream: MediaStream): void {
   if (activeRole !== 'viewer') return;
+  // Stream film dari LiveKit lebih diprioritaskan (menembus CGNAT).
+  if (livekitScreenActive) return;
 
   remoteStream = stream;
+  attachFilmStream(stream);
+}
+
+/** Pasang stream film (P2P atau LiveKit) ke player utama viewer. */
+function attachFilmStream(stream: MediaStream): void {
+  if (activeRole !== 'viewer') return;
   video.srcObject = stream;
   video.controls = false;
   hideVideoError();
@@ -737,6 +750,29 @@ function attachRemoteStream(stream: MediaStream): void {
   } else {
     showOverlay(readyOverlay);
   }
+}
+
+/** Gabungkan track film LiveKit (video+audio) dan pasang ke player. */
+function refreshLivekitFilmStream(): void {
+  if (activeRole !== 'viewer') return;
+
+  const tracks = [
+    livekitFilmVideoTrack?.mediaStreamTrack,
+    livekitFilmAudioTrack?.mediaStreamTrack,
+  ].filter((track): track is MediaStreamTrack => Boolean(track));
+
+  livekitScreenActive = tracks.length > 0;
+  if (!livekitScreenActive) {
+    // Film LiveKit berhenti: kembali ke stream P2P bila masih ada.
+    if (remoteStream) {
+      attachFilmStream(remoteStream);
+    } else {
+      video.srcObject = null;
+    }
+    return;
+  }
+
+  attachFilmStream(new MediaStream(tracks));
 }
 
 function applyViewerSubtitle(subtitle: SubtitlePayload | null): void {
@@ -841,6 +877,8 @@ function ensureHostCapture(): void {
       hostCaptureStream = capture.call(video);
     }
     rtcSession.setHostStream(hostCaptureStream);
+    // Paralel via LiveKit: menembus CGNAT untuk viewer jauh (data seluler).
+    void oncamSession?.publishScreenStream(hostCaptureStream);
   } catch (error) {
     console.error('[WebRTC] Gagal captureStream:', error);
     showToast('Gagal mengambil stream video dari player.', 'error');
@@ -1003,6 +1041,11 @@ function resetPlayer(): void {
   clearSubtitleTracks();
   revokeLocalObjectUrl();
   revokeSubtitleUrl();
+
+  void oncamSession?.unpublishScreenStream();
+  livekitFilmVideoTrack = null;
+  livekitFilmAudioTrack = null;
+  livekitScreenActive = false;
 
   if (hostCaptureStream) {
     hostCaptureStream.getTracks().forEach((track) => track.stop());
@@ -1235,7 +1278,27 @@ function setupOncam(roomId: string, displayName: string): OncamSession {
         oncamRemoteAudio.srcObject = null;
       }
     },
+    onRemoteScreenVideoTrack: (track) => {
+      livekitFilmVideoTrack = track;
+      refreshLivekitFilmStream();
+    },
+    onRemoteScreenAudioTrack: (track) => {
+      livekitFilmAudioTrack = track;
+      refreshLivekitFilmStream();
+    },
+    onRemoteScreenTrackCleared: (kind) => {
+      if (kind === 'video') {
+        livekitFilmVideoTrack = null;
+      } else {
+        livekitFilmAudioTrack = null;
+      }
+      refreshLivekitFilmStream();
+    },
   });
+  // Film host yang sudah ter-capture sebelum VC mulai ikut diterbitkan.
+  if (hostCaptureStream) {
+    void oncamSession.publishScreenStream(hostCaptureStream);
+  }
   return oncamSession;
 }
 
